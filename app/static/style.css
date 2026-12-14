@@ -387,3 +387,6 @@ header.top{view-transition-name:header}
 :root[data-theme="roze"] .tabbar{border-top-color:var(--line)}
 :root[data-theme="roze"] .tabbar a[aria-current="page"]{color:var(--tint-ink)}
 :root[data-theme="roze"]{accent-color:var(--accent)}
+
+.envbanner{background:#7a4c00;color:#fff;text-align:center;font-size:12px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;padding:4px 8px;padding-top:calc(4px + env(safe-area-inset-top,0px))}

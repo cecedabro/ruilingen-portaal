@@ -10,6 +10,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **Manifest changes**: must be made in the homelab repo (`apps/ruilingen/`) as well.
 
 ## Unreleased
+- **Test copy:** optional `ENVIRONMENT_LABEL` setting shows a banner on every page (empty = none).
+  Reference manifests for a separate test deployment are in `deploy/homelab-test/`.
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none

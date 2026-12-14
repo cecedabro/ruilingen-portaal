@@ -26,3 +26,17 @@ def test_prefetch_does_not_eat_flash_messages(people):
     d.post("/plaatsen", data=data, follow_redirects=False)  # flash set, not shown yet
     d.get("/gezocht", headers={"X-Prefetch": "1"})
     assert "Geplaatst." in d.get("/aangeboden").text
+
+
+def test_environment_banner_only_when_configured(people, monkeypatch):
+    _, client = people["sanne"]
+    assert "envbanner" not in client.get("/aangeboden").text
+    monkeypatch.setenv("ENVIRONMENT_LABEL", "Testomgeving")
+    from app.config import get_settings
+
+    get_settings.cache_clear()
+    try:
+        assert "Testomgeving" in client.get("/aangeboden").text
+    finally:
+        monkeypatch.delenv("ENVIRONMENT_LABEL")
+        get_settings.cache_clear()

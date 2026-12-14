@@ -10,6 +10,7 @@
 <script src="/static/app.js?v={{ static_v }}" defer></script>
 </head>
 <body>
+{% if settings.environment_label %}<div class="envbanner" role="note">{{ settings.environment_label }}</div>{% endif %}
 <header class="top">
   <div class="wrap">
     <div class="bar">

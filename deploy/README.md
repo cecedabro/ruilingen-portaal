@@ -47,6 +47,10 @@ forward: **if the bad release changed the schema, also restore the database** fr
 Longhorn backup (nightly, 7 kept) taken before it. The [changelog](../CHANGELOG.md) says which
 releases changed the schema.
 
+## Test copy
+A throwaway copy at https://test.ruilingen.app follows every push to `main`; see
+[`homelab-test/README.md`](homelab-test/README.md). Try changes there before tagging a release.
+
 ## Runtime contract
 Things the cluster relies on. Changing any of them is a manifest change.
 

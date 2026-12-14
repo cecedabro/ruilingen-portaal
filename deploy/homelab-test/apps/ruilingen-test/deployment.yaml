@@ -1,0 +1,101 @@
+# TEST copy of Ruilingen at https://test.ruilingen.app (behind Cloudflare Access), for trying changes
+# before they are released. Same image, same settings as production, but its own namespace,
+# database and secrets. Follows every push to main (image tag main-<timestamp>-<sha>), while
+# production only follows release tags. Keep the $imagepolicy marker on the image line.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ruilingen-test
+  namespace: ruilingen-test
+  labels:
+    app: ruilingen-test
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: ruilingen-test
+  template:
+    metadata:
+      labels:
+        app: ruilingen-test
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: ruilingen
+          image: ghcr.io/cecedabro/ruilingen-portaal:main # {"$imagepolicy": "flux-system:ruilingen-test"}
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            - name: BASE_URL
+              value: https://test.ruilingen.app
+            - name: DATABASE_URL
+              value: sqlite:////data/ruilingen.db
+            # Shown as a banner on every page, so nobody mistakes this for the real thing.
+            - name: ENVIRONMENT_LABEL
+              value: "Testomgeving: geen echte data"
+            # Test never sends mail (and must not: no real addresses live here).
+            - name: MAIL_BACKEND
+              value: none
+          envFrom:
+            - secretRef:
+                name: ruilingen-test-app
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+            limits:
+              memory: 256Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: ruilingen-test-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ruilingen-test
+  namespace: ruilingen-test
+  labels:
+    app: ruilingen-test
+spec:
+  selector:
+    app: ruilingen-test
+  ports:
+    - name: http
+      port: 80
+      targetPort: http

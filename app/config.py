@@ -45,6 +45,10 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_starttls: bool = True
 
+    # A short banner at the top of every page ("TESTOMGEVING"), for a copy of the app that is
+    # not the real one. Empty (the default) = no banner.
+    environment_label: str = ""
+
     # Shows the login link on screen instead of only mailing it. Local development only.
     dev_mode: bool = False
 

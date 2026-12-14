@@ -1,0 +1,12 @@
+# Throwaway test database. Deliberately NOT in the Longhorn backup group: nothing here is worth keeping.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: ruilingen-test-data
+  namespace: ruilingen-test
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi
