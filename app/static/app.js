@@ -22,13 +22,24 @@ function init(root) {
       var html = document.documentElement;
       var secure = location.protocol === "https:" ? "; secure" : "";
       var m = document.cookie.match(/(?:^|; )theme_base=(light|roze)/);
-      var base = html.dataset.theme === "dark" ? (m ? m[1] : "light") : html.dataset.theme;
-      var next = html.dataset.theme === "dark" ? base : "dark";
+      var cur = html.dataset.theme, base, next;
+      if (btn.dataset.themeToggle === "roze") {  // heart: roze <-> light
+        next = base = cur === "roze" ? "light" : "roze";
+      } else {  // moon/sun: dark <-> the theme you had before
+        base = cur === "dark" ? (m ? m[1] : "light") : cur;
+        next = cur === "dark" ? base : "dark";
+      }
       html.dataset.theme = next;
       var opts = "; max-age=31536000; path=/; samesite=lax" + secure;
       document.cookie = "theme=" + next + opts;
       document.cookie = "theme_base=" + base + opts;
-      btn.setAttribute("aria-label", next === "dark" ? "Licht thema" : "Donker thema");
+      document.querySelectorAll("[data-theme-toggle]").forEach(function (b) {
+        var label = b.dataset.themeToggle === "roze"
+          ? (next === "roze" ? "Roze thema uit" : "Roze thema")
+          : (next === "dark" ? "Licht thema" : "Donker thema");
+        b.setAttribute("aria-label", label);
+        b.title = label;
+      });
     });
   });
   // Filters apply as soon as a choice changes (the "Toon" button is the no-JS fallback).

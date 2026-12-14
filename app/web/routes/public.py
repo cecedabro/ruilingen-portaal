@@ -48,10 +48,10 @@ def privacy(request: Request, user: User | None = Depends(current_user), db=Depe
 
 
 @router.post("/theme")
-def toggle_theme(request: Request, next: str = Form("")):
+def toggle_theme(request: Request, next: str = Form(""), to: str = Form("")):
     """Light/dark switch, remembered per device in a cookie. app.js flips it instantly
     without this round-trip; this is the fallback without JavaScript."""
-    theme, base = toggled_theme(request)
+    theme, base = toggled_theme(request, to)
     response = redirect(safe_next(next, "/"))
     for name, value in (("theme", theme), ("theme_base", base)):
         response.set_cookie(

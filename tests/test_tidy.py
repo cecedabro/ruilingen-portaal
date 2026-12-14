@@ -220,3 +220,11 @@ def test_one_time_links_are_shown_once_after_a_redirect(people):
     assert r.status_code == 303
     assert "/login/" in s.get("/account").text
     assert "/login/" not in s.get("/account").text
+
+
+def test_heart_button_toggles_roze_without_touching_layout(people):
+    _, s = people["sanne"]
+    s.post("/theme", data={"next": "/", "to": "roze"})
+    assert 'data-theme="roze"' in s.get("/aangeboden").text
+    s.post("/theme", data={"next": "/", "to": "roze"})
+    assert 'data-theme="light"' in s.get("/aangeboden").text

@@ -49,6 +49,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 ## 0.15.1 (unreleased)
 - **Beheer, Zalen en werkplekken:** clearer and in the theme colour: a short explanation of what it is
   for, labelled steps (Zalen, Werkplekken voor alle zalen, Standaardtijden), tinted pills.
+- **Roze thema** is colours and shapes only now: the tab bar sits where it does in the light theme.
+  A heart button in the header toggles roze on and off, like the moon toggles dark.
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none

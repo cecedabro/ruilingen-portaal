@@ -62,6 +62,8 @@ header.top .wrap{padding-bottom:0}
 .iconbtn,.bell{position:relative;display:flex;padding:8px;background:none;border:0;color:var(--nav-ink);border-radius:var(--r-sm)}
 .themeform{display:contents}
 .iconbtn .sun,[data-theme="dark"] .iconbtn .moon{display:none}
+.iconbtn .heart{fill:none}
+:root[data-theme="roze"] .iconbtn .heart{fill:currentColor;stroke:currentColor}
 [data-theme="dark"] .iconbtn .sun{display:block}
 .dot{position:absolute;top:2px;right:0;min-width:17px;height:17px;border-radius:9px;background:#e8a33d;
   color:#1f2a37;font:600 11px/17px var(--f-body);text-align:center;padding:0 4px}
@@ -360,7 +362,7 @@ header.top{view-transition-name:header}
   --ok:#8e3c5a; --ok-bg:#f9e4ec; --warn:#85561a; --warn-bg:#fbf1dc; --bad:#a3352e; --bad-bg:#fde4e1;
   --swap:#e8b04f; --swap-ink:#7a4c00; --swap-bg:#fff7e8;
   --shadow:0 6px 20px rgba(160,90,120,.12);
-  --r:20px; --r-sm:14px; --tabbar:80px;
+  --r:20px; --r-sm:14px;
   color-scheme:light;
 }
 :root[data-theme="roze"] .who-am-i .name{color:var(--ink-2)}
@@ -382,17 +384,6 @@ header.top{view-transition-name:header}
 :where(:root[data-theme="roze"]) select,
 :where(:root[data-theme="roze"]) input,
 :where(:root[data-theme="roze"]) textarea{border-color:#e6c9d3}
-:root[data-theme="roze"] .tabbar{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom,0px));
-  border:0;border-radius:999px;box-shadow:var(--shadow);padding-bottom:0}
-:root[data-theme="roze"] .tabbar a[aria-current="page"]::before{display:none}
+:root[data-theme="roze"] .tabbar{border-top-color:var(--line)}
 :root[data-theme="roze"] .tabbar a[aria-current="page"]{color:var(--tint-ink)}
-:root[data-theme="roze"] .tabbar a[aria-current="page"] svg{background:var(--accent-soft)}
-@media (min-width:768px){
-  :root[data-theme="roze"] .tabbar{left:auto;right:auto;top:60px;bottom:auto;width:max-content;
-    max-width:calc(100% - 28px);margin:6px auto 0;padding:0 8px}
-  :root[data-theme="roze"] .tabbar a{border-radius:999px;border-bottom:0}
-  :root[data-theme="roze"] .tabbar a[aria-current="page"]{background:var(--accent-soft);border-bottom:0}
-}
-
-.tight{margin-top:4px}
 :root[data-theme="roze"]{accent-color:var(--accent)}
