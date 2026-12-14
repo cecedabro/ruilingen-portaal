@@ -74,17 +74,13 @@ def save_preferences(
     flash(request, "Voorkeuren opgeslagen.")
     response = redirect("/account#voorkeuren")
     if theme in THEMES:  # per device, like the moon button in the header
-        cookies = {"theme": theme}
-        if theme != "dark":
-            cookies["theme_base"] = theme
-        for name, value in cookies.items():
-            response.set_cookie(
-                name,
-                value,
-                max_age=365 * 86400,
-                samesite="lax",
-                secure=get_settings().secure_cookies,
-            )
+        response.set_cookie(
+            "theme",
+            theme,
+            max_age=365 * 86400,
+            samesite="lax",
+            secure=get_settings().secure_cookies,
+        )
     return response
 
 

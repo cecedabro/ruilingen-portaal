@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
-from app.web.responses import redirect, render, safe_next, toggled_theme
+from app.web.responses import next_theme, redirect, render, safe_next
 from app.web.session import current_user, require_user
 
 router = APIRouter()
@@ -48,13 +48,15 @@ def privacy(request: Request, user: User | None = Depends(current_user), db=Depe
 
 
 @router.post("/theme")
-def toggle_theme(request: Request, next: str = Form(""), to: str = Form("")):
+def toggle_theme(request: Request, next: str = Form("")):
     """Light/dark switch, remembered per device in a cookie. app.js flips it instantly
     without this round-trip; this is the fallback without JavaScript."""
-    theme, base = toggled_theme(request, to)
     response = redirect(safe_next(next, "/"))
-    for name, value in (("theme", theme), ("theme_base", base)):
-        response.set_cookie(
-            name, value, max_age=365 * 86400, samesite="lax", secure=get_settings().secure_cookies
-        )
+    response.set_cookie(
+        "theme",
+        next_theme(request),
+        max_age=365 * 86400,
+        samesite="lax",
+        secure=get_settings().secure_cookies,
+    )
     return response

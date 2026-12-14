@@ -13,6 +13,8 @@ def test_theme_switch_without_js(people):
     r = client.post("/theme", data={"next": "/gezocht"}, follow_redirects=False)
     assert r.headers["location"] == "/gezocht"
     assert 'data-theme="dark"' in client.get("/aangeboden").text
+    client.post("/theme", data={"next": "/"})  # dark -> roze -> light
+    assert 'data-theme="roze"' in client.get("/aangeboden").text
     client.post("/theme", data={"next": "/"})
     assert 'data-theme="light"' in client.get("/aangeboden").text
 

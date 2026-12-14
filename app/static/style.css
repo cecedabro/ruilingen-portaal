@@ -61,10 +61,10 @@ header.top .wrap{padding-bottom:0}
   overflow:hidden;text-overflow:ellipsis;max-width:38vw;padding:8px 4px}
 .iconbtn,.bell{position:relative;display:flex;padding:8px;background:none;border:0;color:var(--nav-ink);border-radius:var(--r-sm)}
 .themeform{display:contents}
-.iconbtn .sun,[data-theme="dark"] .iconbtn .moon{display:none}
-.iconbtn .heart{fill:none}
-:root[data-theme="roze"] .iconbtn .heart{fill:currentColor;stroke:currentColor}
+.iconbtn .sun,.iconbtn .heart{display:none}
+[data-theme="dark"] .iconbtn .moon,[data-theme="roze"] .iconbtn .moon{display:none}
 [data-theme="dark"] .iconbtn .sun{display:block}
+[data-theme="roze"] .iconbtn .heart{display:block;fill:currentColor}
 .dot{position:absolute;top:2px;right:0;min-width:17px;height:17px;border-radius:9px;background:#e8a33d;
   color:#1f2a37;font:600 11px/17px var(--f-body);text-align:center;padding:0 4px}
 

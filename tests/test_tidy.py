@@ -205,13 +205,11 @@ def test_confirming_clears_the_reaction_notification_and_mijn_shows_the_swap_fir
     assert page.index('class="shift deal"') < page.index('class="shift is-mine"')
 
 
-def test_moon_button_returns_to_the_theme_you_left(people):
+def test_theme_button_cycles_light_dark_roze(people):
     _, s = people["sanne"]
-    s.post("/account/voorkeuren", data={"keep_deals": "0", "keep_read": "7", "theme": "roze"})
-    s.post("/theme", data={"next": "/"})
-    assert 'data-theme="dark"' in s.get("/aangeboden").text
-    s.post("/theme", data={"next": "/"})
-    assert 'data-theme="roze"' in s.get("/aangeboden").text
+    for expected in ("dark", "roze", "light", "dark"):
+        s.post("/theme", data={"next": "/"})
+        assert f'data-theme="{expected}"' in s.get("/aangeboden").text
 
 
 def test_one_time_links_are_shown_once_after_a_redirect(people):
@@ -220,11 +218,3 @@ def test_one_time_links_are_shown_once_after_a_redirect(people):
     assert r.status_code == 303
     assert "/login/" in s.get("/account").text
     assert "/login/" not in s.get("/account").text
-
-
-def test_heart_button_toggles_roze_without_touching_layout(people):
-    _, s = people["sanne"]
-    s.post("/theme", data={"next": "/", "to": "roze"})
-    assert 'data-theme="roze"' in s.get("/aangeboden").text
-    s.post("/theme", data={"next": "/", "to": "roze"})
-    assert 'data-theme="light"' in s.get("/aangeboden").text

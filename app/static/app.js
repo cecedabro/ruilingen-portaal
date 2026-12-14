@@ -15,31 +15,20 @@ function init(root) {
       });
     });
   });
-  // Light/dark switch: flip instantly, remember it in a cookie the server also reads.
+  // Theme button: light (moon) -> dark (sun) -> roze (heart) -> light. Flips instantly and
+  // remembers it in a cookie the server also reads.
+  var NEXT = { light: "dark", dark: "roze", roze: "light" };
+  var LABEL = { light: "Donker thema", dark: "Roze thema", roze: "Licht thema" };
   root.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function (e) {
       e.preventDefault();
       var html = document.documentElement;
       var secure = location.protocol === "https:" ? "; secure" : "";
-      var m = document.cookie.match(/(?:^|; )theme_base=(light|roze)/);
-      var cur = html.dataset.theme, base, next;
-      if (btn.dataset.themeToggle === "roze") {  // heart: roze <-> light
-        next = base = cur === "roze" ? "light" : "roze";
-      } else {  // moon/sun: dark <-> the theme you had before
-        base = cur === "dark" ? (m ? m[1] : "light") : cur;
-        next = cur === "dark" ? base : "dark";
-      }
+      var next = NEXT[html.dataset.theme] || "dark";
       html.dataset.theme = next;
-      var opts = "; max-age=31536000; path=/; samesite=lax" + secure;
-      document.cookie = "theme=" + next + opts;
-      document.cookie = "theme_base=" + base + opts;
-      document.querySelectorAll("[data-theme-toggle]").forEach(function (b) {
-        var label = b.dataset.themeToggle === "roze"
-          ? (next === "roze" ? "Roze thema uit" : "Roze thema")
-          : (next === "dark" ? "Licht thema" : "Donker thema");
-        b.setAttribute("aria-label", label);
-        b.title = label;
-      });
+      document.cookie = "theme=" + next + "; max-age=31536000; path=/; samesite=lax" + secure;
+      btn.setAttribute("aria-label", LABEL[next]);
+      btn.title = LABEL[next];
     });
   });
   // Filters apply as soon as a choice changes (the "Toon" button is the no-JS fallback).
