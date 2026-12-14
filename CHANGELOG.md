@@ -46,6 +46,13 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - New secret keys: none
 - Manifest changes: none
 
+## 0.15.1 (unreleased)
+- **Beheer, Zalen en werkplekken:** clearer and in the theme colour: a short explanation of what it is
+  for, labelled steps (Zalen, Werkplekken voor alle zalen, Standaardtijden), tinted pills.
+- Schema change: none
+- New secret keys: none
+- Manifest changes: none
+
 ## 0.14.1 (2026-11-16)
 - **Backup before a schema change:** at container start, before migrations run, the app now
   copies the database to `/data/backups/ruilingen-…-voor-migratie.db` when the release changes

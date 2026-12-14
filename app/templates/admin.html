@@ -142,9 +142,11 @@
 <fieldset class="zaal" data-zaal>
   <input type="hidden" name="hall_key" value="{{ key }}">
   <div class="zaal-head">
-    <input class="zaal-name" name="hall" value="{{ name }}" maxlength="60" placeholder="Nieuwe zaal" aria-label="Naam van de zaal">
+    <label class="zaal-lbl">Zaal
+    <input class="zaal-name" name="hall" value="{{ name }}" maxlength="60" placeholder="Nieuwe zaal" aria-label="Naam van de zaal"></label>
     <button class="linkish danger" type="button" data-remove-zaal hidden>Zaal weghalen</button>
   </div>
+  <p class="zaal-lbl">Werkplekken in deze zaal</p>
   <div class="chips">
     {%- for place in places %}{{ chip("places_" ~ key, place) }}{% endfor %}
     <input class="chip-new" name="places_{{ key }}" maxlength="60" placeholder="+ Werkplek" aria-label="Nieuwe werkplek{{ ' in ' ~ name if name }}">
@@ -154,23 +156,33 @@
 
 <form class="form" method="post" action="/beheer/zalen" id="zalen" data-venue>
   <h2>Zalen en werkplekken</h2>
-  <p class="meta">Per zaal de werkplekken die daarbij horen. Kies je in het formulier een zaal, dan zie je alleen die werkplekken. Tik op een naam om hem te wijzigen, op × om hem weg te halen. Pas na <b>Opslaan</b> staat het erin.<span class="nojs"> Zonder JavaScript haal je iets weg door de naam leeg te maken.</span></p>
+  <p class="lead">Zo kiezen collega's hun plek bij <b>Plaatsen</b>: eerst een <b>zaal</b>, dan een <b>werkplek</b> in die zaal. Hier bepaal je welke zalen en werkplekken er te kiezen zijn.</p>
+  <ul class="howto">
+    <li><b>Wijzigen:</b> tik op een naam.</li>
+    <li><b>Weghalen:</b> tik op ×.</li>
+    <li><b>Toevoegen:</b> typ in het stippelvak en druk op Enter.</li>
+    <li>Pas na <b>Opslaan</b> staat het erin.<span class="nojs"> Zonder JavaScript haal je iets weg door de naam leeg te maken.</span></li>
+  </ul>
+  <h3 class="step">Zalen</h3>
   {% for hall, names in places_by_hall.items() %}
   {{ zaal(loop.index, hall, names) }}
   {% endfor %}
   <div data-new-zaal>{{ zaal("n", "", []) }}</div>
   <div><button class="btn" type="button" data-add-zaal hidden>+ Zaal</button></div>
 
-  <fieldset class="zaal">
-    <div class="zaal-head"><b>In elke zaal</b> <span class="meta">staan bij elke zaal in het formulier</span></div>
+  <h3 class="step">Werkplekken voor alle zalen</h3>
+  <fieldset class="zaal everywhere">
+    <p class="zaal-lbl">Staan bij elke zaal in het formulier, bijvoorbeeld "Overig"</p>
     <div class="chips">
       {%- for place in places_everywhere %}{{ chip("places_all", place) }}{% endfor %}
       <input class="chip-new" name="places_all" maxlength="60" placeholder="+ Werkplek" aria-label="Nieuwe werkplek voor elke zaal">
     </div>
   </fieldset>
 
+  <h3 class="step">Standaardtijden per dagdeel</h3>
   <fieldset class="field">
-    <legend>Standaardtijden per dagdeel <span class="opt">vult begin en eind in bij Geven</span></legend>
+    <legend class="sr-only">Standaardtijden per dagdeel</legend>
+    <p class="meta">Kiest iemand bij Plaatsen een dagdeel, dan worden begin en eind hiermee ingevuld.</p>
     {% for part, (start, end) in daypart_times.items() %}
     <div class="timerow">
       <span>{{ part }}</span>
