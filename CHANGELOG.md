@@ -14,6 +14,23 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - New secret keys: none
 - Manifest changes: none
 
+## 0.15.0 (2026-12-14)
+- **Zalen and werkplekken as pills:** Beheer has one card, "Zalen en werkplekken". Each zaal is a
+  block with its werkplekken as pills: tap one to rename it, × to remove it, type in the dashed
+  pill and press Enter to add one; "+ Zaal" adds a zaal. One **Opslaan** for everything. Renaming
+  a zaal now keeps its werkplekken (the old text boxes lost that link). Without JavaScript the
+  pills are plain text fields (empty = removed).
+- **Dagdeel times** are three rows with time pickers instead of a text box.
+- **Invites:** "Oude links wissen" removes revoked, expired and used-up invite links from the
+  list (the group link and working links stay).
+- **Roze thema ("Zijde"):** a third theme next to light and dark, chosen in Profiel (per device):
+  ivory white, soft shadows instead of borders, round shapes and a floating tab bar. No green:
+  Bevestigen is white with a pink edge.
+- The routes `/beheer/lijsten` and `/beheer/werkplekken` are replaced by `/beheer/zalen`.
+- Schema change: none
+- New secret keys: none
+- Manifest changes: none
+
 ## 0.14.1 (2026-11-16)
 - **Backup before a schema change:** at container start, before migrations run, the app now
   copies the database to `/data/backups/ruilingen-…-voor-migratie.db` when the release changes

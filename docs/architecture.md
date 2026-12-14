@@ -110,10 +110,12 @@ turns it into an error flash and the same redirect.
     background fetch never uses up flash messages (`render()` checks the header), and
     `/meldingen` is never prefetched because opening it marks notifications read;
   - filters apply on change; Geven/Nemen switches without a request; a dagdeel fills in typical times;
-  - copy buttons, "are you sure?" dialogs, the light/dark switch (cookie `theme`).
+  - copy buttons, "are you sure?" dialogs, the light/dark switch (cookie `theme`), the pill
+    editor for zalen and werkplekken on Beheer.
   Without JavaScript everything still works with full page loads.
 - **Styling.** One stylesheet with design tokens (CSS variables) at the top; dark mode
-  redefines the tokens under `[data-theme="dark"]`, which the server sets from the cookie
+  redefines the tokens under `[data-theme="dark"]` (and the pink "Zijde" theme under
+  `[data-theme="roze"]`, chosen in Profiel), which the server sets from the cookie
   (so no flash of the wrong theme). System fonts only.
 - **Caching.** Asset URLs carry `?v=<hash of all static files>`, so they're cached for a year
   and a deploy still reaches everyone at once. HTML is `no-store`.

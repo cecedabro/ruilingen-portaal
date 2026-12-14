@@ -1,5 +1,6 @@
 /* Ruilingen stylesheet.
-   Light by default, dark via [data-theme="dark"] on <html> (set by the server from a cookie).
+   Light by default, dark via [data-theme="dark"] or pink via [data-theme="roze"] on <html> (set by
+   the server from a cookie).
    Spacing scale 4 · 8 · 12 · 16 · 24 px; radius 12 (cards) · 8 (controls) · 999 (pills);
    type 11 · 13 · 15 · 17 · 20 px; system fonts only. One accent (teal) for actions and the
    current tab; amber means "waiting"; green means "done". */
@@ -193,6 +194,8 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--accent)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 
+[hidden]{display:none!important}
+
 /* chips: shift types and dagdelen */
 .typepick{display:flex;flex-wrap:wrap;gap:8px}
 .typepick label{cursor:pointer}
@@ -277,6 +280,26 @@ form.wipe{margin-top:8px}
 .toolbar{display:flex;justify-content:flex-end;margin-top:8px}
 
 /* ---------------------------------------------------------------- beheer */
+.sechead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.sechead h2{margin-bottom:0}
+.zaal{display:grid;gap:10px;padding:12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2)}
+.zaal-head{display:flex;gap:12px;align-items:center;justify-content:space-between}
+.zaal-name{font-weight:600;flex:1;max-width:18rem}
+.chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;min-height:38px;padding:0 4px 0 13px;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface)}
+.chip:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.chip input{width:auto;min-height:0;padding:6px 0;border:0;border-radius:0;background:none}
+.chip input:focus{box-shadow:none}
+.chip-x{width:30px;height:30px;border:0;border-radius:50%;background:none;color:var(--muted);font-size:19px;
+  line-height:1;cursor:pointer}
+.chip-x:hover{background:var(--surface-3);color:var(--ink)}
+.chip-new{width:auto;min-width:9.5rem;min-height:38px;padding:0 14px;border-style:dashed;border-radius:999px;
+  background:transparent}
+.timerow{display:grid;grid-template-columns:5.5rem minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;
+  margin-top:8px}
+.js .nojs{display:none}
+
 .table{width:100%;border-collapse:collapse;font-size:14px}
 .table th,.table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 .table th{font-size:12px;color:var(--muted);font-weight:600}
@@ -315,3 +338,49 @@ header.top{view-transition-name:header}
 .swapped{display:grid;gap:6px;font-size:14px}
 .swapped>div:not(.facts){display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px}
 .swapped .facts{margin-bottom:6px}
+
+
+/* ---------------------------------------------------------------- roze thema ("Zijde")
+   Ivory white, almost no borders (soft shadows instead), extra round shapes, a floating tab bar.
+   Colour only in buttons, small labels and the active tab. No green anywhere: "done" is rose. */
+:root[data-theme="roze"]{
+  --bg:#fffbfa; --surface:#fff; --surface-2:#fcf6f8; --surface-3:#f6e9ee; --line:#f1e2e8;
+  --ink:#2a2326; --ink-2:#4a4045; --muted:#766a71;
+  --nav:#fffbfa; --nav-ink:#2a2326;
+  --accent:#a8506d; --accent-ink:#fff; --accent-soft:#fbeaf0; --accent-line:#f0d0db; --tint-ink:#8e3c5a;
+  --ok:#8e3c5a; --ok-bg:#f9e4ec; --warn:#85561a; --warn-bg:#fbf1dc; --bad:#a3352e; --bad-bg:#fde4e1;
+  --swap:#e8b04f; --swap-ink:#7a4c00; --swap-bg:#fff7e8;
+  --shadow:0 6px 20px rgba(160,90,120,.12);
+  --r:20px; --r-sm:14px; --tabbar:80px;
+  color-scheme:light;
+}
+:root[data-theme="roze"] .who-am-i .name{color:var(--ink-2)}
+:root[data-theme="roze"] .shift,
+:root[data-theme="roze"] .shift[open],
+:root[data-theme="roze"] .shift.deal,
+:root[data-theme="roze"] .form,
+:root[data-theme="roze"] .notif,
+:root[data-theme="roze"] .filter,
+:root[data-theme="roze"] details.filter{border-color:transparent}
+:root[data-theme="roze"] .shift:target{border-color:var(--accent)}
+:root[data-theme="roze"] .notif{box-shadow:var(--shadow)}
+:root[data-theme="roze"] .label{background:var(--accent-soft);color:var(--tint-ink)}
+:root[data-theme="roze"] .rank{background:var(--accent-soft);color:var(--tint-ink);border-color:transparent}
+:root[data-theme="roze"] .btn.secondary{color:var(--tint-ink)}
+/* Bevestigen: white with a pink edge instead of green */
+:root[data-theme="roze"] .btn.ok{background:var(--surface);border-color:var(--accent);color:var(--tint-ink)}
+:root[data-theme="roze"] .btn.ok:hover{background:var(--accent-soft)}
+:where(:root[data-theme="roze"]) select,
+:where(:root[data-theme="roze"]) input,
+:where(:root[data-theme="roze"]) textarea{border-color:#e6c9d3}
+:root[data-theme="roze"] .tabbar{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom,0px));
+  border:0;border-radius:999px;box-shadow:var(--shadow);padding-bottom:0}
+:root[data-theme="roze"] .tabbar a[aria-current="page"]::before{display:none}
+:root[data-theme="roze"] .tabbar a[aria-current="page"]{color:var(--tint-ink)}
+:root[data-theme="roze"] .tabbar a[aria-current="page"] svg{background:var(--accent-soft)}
+@media (min-width:768px){
+  :root[data-theme="roze"] .tabbar{left:auto;right:auto;top:60px;bottom:auto;width:max-content;
+    max-width:calc(100% - 28px);margin:6px auto 0;padding:0 8px}
+  :root[data-theme="roze"] .tabbar a{border-radius:999px;border-bottom:0}
+  :root[data-theme="roze"] .tabbar a[aria-current="page"]{background:var(--accent-soft);border-bottom:0}
+}

@@ -67,6 +67,15 @@ templates.env.globals.update(
 )
 
 
+THEMES = ("light", "dark", "roze")
+
+
+def theme_of(request: Request) -> str:
+    """The device's theme from its cookie (light unless it names a known one)."""
+    theme = request.cookies.get("theme", "")
+    return theme if theme in THEMES else "light"
+
+
 def flash(request: Request, text: str, kind: str = "ok") -> None:
     """A one-time message shown on the next page ("ok" or "error")."""
     request.session["flash"] = [*request.session.get("flash", []), [kind, text]]
@@ -89,7 +98,7 @@ def render(
         request=request,
         user=user,
         settings=settings,
-        theme="dark" if request.cookies.get("theme") == "dark" else "light",
+        theme=theme_of(request),
         # A background prefetch (see app.js) must not use up messages meant for a real page.
         messages=[] if request.headers.get("x-prefetch") else request.session.pop("flash", []),
     )

@@ -97,6 +97,72 @@ function init(root) {
     form.addEventListener("change", update);
     update();
   });
+  // Beheer, zalen en werkplekken: werkplekken are pills (each a text field, so tap to rename),
+  // × removes one, Enter in the dashed field adds one. Nothing is saved until Opslaan; without
+  // JavaScript every pill is simply a text field and an empty one is dropped on save.
+  root.querySelectorAll("form[data-venue]").forEach(function (form) {
+    var dirty = form.querySelector("[data-dirty]");
+    var template = form.querySelector("[data-new-zaal]");
+    var addBtn = form.querySelector("[data-add-zaal]");
+    var added = 0;
+    function touch() { if (dirty) dirty.hidden = false; }
+    function fit(input) { input.size = Math.max(4, input.value.length + 1); }
+    function makeChip(name, value) {
+      var span = document.createElement("span");
+      span.className = "chip";
+      var input = document.createElement("input");
+      input.name = name; input.value = value; input.maxLength = 60;
+      input.setAttribute("aria-label", "Werkplek");
+      fit(input);
+      var x = document.createElement("button");
+      x.type = "button"; x.className = "chip-x"; x.textContent = "×";
+      x.setAttribute("aria-label", value + " verwijderen");
+      span.append(input, x);
+      return span;
+    }
+    form.querySelectorAll(".chip input").forEach(fit);
+    form.querySelectorAll(".chip-x, [data-remove-zaal]").forEach(function (b) { b.hidden = false; });
+    var blank = template && template.firstElementChild.cloneNode(true);
+    if (template) template.remove();
+    if (addBtn && blank) addBtn.hidden = false;
+    form.addEventListener("input", function (e) {
+      if (e.target.closest(".chip") ) fit(e.target);
+      touch();
+    });
+    form.addEventListener("click", function (e) {
+      var x = e.target.closest(".chip-x");
+      if (x) { x.closest(".chip").remove(); touch(); return; }
+      var rm = e.target.closest("[data-remove-zaal]");
+      if (rm) {
+        var block = rm.closest("[data-zaal]");
+        var n = block.querySelectorAll(".chip").length;
+        if (n && !window.confirm("Deze zaal met " + n + (n === 1 ? " werkplek" : " werkplekken") + " weghalen? Pas na Opslaan is het definitief.")) return;
+        block.remove(); touch(); return;
+      }
+      if (e.target.closest("[data-add-zaal]")) {
+        var fresh = blank.cloneNode(true);
+        var key = "n" + (++added);
+        fresh.querySelector("[name=hall_key]").value = key;
+        fresh.querySelector(".chip-new").name = "places_" + key;
+        fresh.querySelector("[data-remove-zaal]").hidden = false;
+        addBtn.parentNode.before(fresh);
+        fresh.querySelector(".zaal-name").focus();
+        touch();
+      }
+    });
+    form.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      var t = e.target;
+      if (t.matches(".chip-new")) {
+        e.preventDefault();
+        var value = t.value.trim();
+        if (value) { t.parentNode.insertBefore(makeChip(t.name, value), t); t.value = ""; touch(); }
+      } else if (t.matches(".chip input, .zaal-name")) {
+        e.preventDefault();
+        t.blur();
+      }
+    });
+  });
   // Geven / Nemen: switch in place. The hidden variant's fieldsets are disabled, so the
   // browser neither validates nor submits them.
   root.querySelectorAll("form[data-kind-switch]").forEach(function (form) {

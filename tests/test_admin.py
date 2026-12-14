@@ -1,17 +1,24 @@
 """Beheer: members, lists, removing listings."""
 
+from datetime import timedelta
+
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from app.db import SessionLocal
 from app.main import app
 from app.models import (
+    InviteLink,
     Listing,
     ListingStatus,
     User,
+    utcnow,
 )
+from app.services import appdata
 from tests.conftest import login, make_user
 from tests.helpers import (
     admin_client,
+    new_link,
     notifications_for,
     post_offer,
 )
@@ -66,49 +73,115 @@ def test_admin_removes_someones_shift(people):
     assert n_client.post(f"/beheer/listings/{listing.id}/delete").status_code == 403
 
 
-def test_admin_edits_venue_lists(people):
+def _venue(a, **extra):
+    """Post the Beheer editor the way the browser does: one block per zaal, keyed."""
+    data = {
+        "hall_key": ["1", "2", "n"],
+        "hall": ["Grote Zaal", "Kleine Zaal", ""],
+        "places_1": ["Bach", "Bordes", ""],
+        "places_2": ["Felix", "Bordes"],
+        "places_n": [""],
+        "places_all": ["Overig", ""],
+        "ochtend_start": "09:55",
+        "ochtend_end": "12:30",
+        "middag_start": "13:10",
+        "middag_end": "17:30",
+        "avond_start": "19:10",
+        "avond_end": "22:30",
+    }
+    data.update(extra)
+    return a.post("/beheer/zalen", data=data, follow_redirects=True)
+
+
+def test_admin_edits_zalen_werkplekken_and_times(people):
     _, s_client = people["sanne"]
-    admin = make_user("Ad Min", is_admin=True)
-    a_client = login(TestClient(app), admin)
-    a_client.post("/beheer/lijsten", data={"halls": "Zaal A\nZaal B\n\nOverig"})
-    a_client.post(
-        "/beheer/werkplekken",
-        data={
-            "hall_name": ["Zaal A", "Zaal B"],
-            "hall_places": ["Bar 1\nFoyer", "Foyer\nBar 2"],
-            "everywhere": "Overig",
-        },
-    )
-    page = s_client.get("/plaatsen").text
-    assert ">Zaal A</option>" in page and ">Bar 1</option>" in page
-    assert ">Grote Zaal</option>" not in page
-    assert s_client.post("/beheer/lijsten", data={"halls": "x"}).status_code == 403
-
-
-def test_werkplekken_per_zaal_survive_saving_again():
-    from app.db import SessionLocal
-    from app.services import appdata
-
-    admin = make_user("Ad Min", is_admin=True)
-    a = login(TestClient(app), admin)
-    a.post("/beheer/lijsten", data={"halls": "Grote Zaal\nKleine Zaal"})
-    a.post(
-        "/beheer/werkplekken",
-        data={
-            "hall_name": ["Grote Zaal", "Kleine Zaal", "Onbekend"],
-            "hall_places": ["Bach\nBordes", "Felix\nBordes", "Spook"],
-            "everywhere": "Overig",
-        },
-    )
+    _, a = admin_client()
+    r = _venue(a)
+    assert "Zalen en werkplekken opgeslagen" in r.text
     with SessionLocal() as db:
+        assert appdata.get_list(db, "halls") == ["Grote Zaal", "Kleine Zaal"]  # blank one dropped
         assert appdata.get_value(db, "workplaces") == (
             "Bach | Grote Zaal\nBordes | Grote Zaal, Kleine Zaal\nFelix | Kleine Zaal\nOverig"
         )
-        by_hall, everywhere = appdata.workplaces_by_hall(db)
-    assert by_hall == {"Grote Zaal": ["Bach", "Bordes"], "Kleine Zaal": ["Bordes", "Felix"]}
-    assert everywhere == ["Overig"]
+        assert appdata.daypart_times(db)["avond"] == ("19:10", "22:30")
+    page = s_client.get("/plaatsen").text
+    assert ">Grote Zaal</option>" in page and ">Bach</option>" in page
+    assert s_client.post("/beheer/zalen", data={"hall": "x"}).status_code == 403
 
-    # the page shows the saved mapping, so saving the page again changes nothing
+
+def test_beheer_shows_werkplekken_as_pills_and_saving_again_changes_nothing():
+    _, a = admin_client()
+    _venue(a)
     page = a.get("/beheer").text
-    assert "Bach\nBordes</textarea>" in page and "Felix\nBordes" not in page
-    assert "Bordes\nFelix</textarea>" in page
+    assert 'class="chip"' in page
+    assert 'name="places_1" value="Bach"' in page and 'name="places_1" value="Bordes"' in page
+    assert 'name="places_2" value="Felix"' in page and 'name="places_all" value="Overig"' in page
+    assert 'name="hall" value="Grote Zaal"' in page
+    assert 'name="avond_start" value="19:10"' in page
+
+    with SessionLocal() as db:
+        before = appdata.get_value(db, "workplaces")
+    # post back exactly what the page holds: nothing may change
+    _venue(
+        a,
+        hall_key=["1", "2"],
+        hall=["Grote Zaal", "Kleine Zaal"],
+        places_1=["Bach", "Bordes"],
+        places_2=["Bordes", "Felix"],
+    )
+    with SessionLocal() as db:
+        assert appdata.get_value(db, "workplaces") == before
+
+
+def test_renaming_a_zaal_keeps_its_werkplekken():
+    _, a = admin_client()
+    _venue(a)
+    _venue(a, hall=["Hoofdzaal", "Kleine Zaal", ""])
+    with SessionLocal() as db:
+        assert appdata.get_list(db, "halls") == ["Hoofdzaal", "Kleine Zaal"]
+        assert appdata.get_value(db, "workplaces") == (
+            "Bach | Hoofdzaal\nBordes | Hoofdzaal, Kleine Zaal\nFelix | Kleine Zaal\nOverig"
+        )
+    # taking a zaal out (its block is gone from the form) takes its own werkplekken with it
+    _venue(a, hall_key=["2"], hall=["Kleine Zaal"])
+    with SessionLocal() as db:
+        assert appdata.get_list(db, "halls") == ["Kleine Zaal"]
+        assert (
+            appdata.get_value(db, "workplaces")
+            == "Felix | Kleine Zaal\nBordes | Kleine Zaal\nOverig"
+        )
+
+
+def test_bad_time_keeps_the_default_for_that_dagdeel():
+    _, a = admin_client()
+    _venue(a, avond_start="", avond_end="22:30")
+    with SessionLocal() as db:
+        assert appdata.daypart_times(db)["avond"] == appdata.DEFAULT_DAYPART_TIMES["avond"]
+        assert appdata.daypart_times(db)["middag"] == ("13:10", "17:30")
+
+
+def test_old_invite_links_can_be_cleared():
+    _, a = admin_client()
+    new_link(a, label="Blijft", role="member", max_uses="", valid_days="")
+    new_link(a, label="Ingetrokken", role="member", max_uses="", valid_days="")
+    new_link(a, label="Verlopen", role="member", max_uses="", valid_days="1")
+    new_link(a, label="Vol", role="member", max_uses="1", valid_days="")
+    with SessionLocal() as s:
+        by_label = {lk.label: lk for lk in s.scalars(select(InviteLink))}
+        by_label["Ingetrokken"].revoked_at = utcnow()
+        by_label["Verlopen"].expires_at = utcnow() - timedelta(minutes=1)
+        by_label["Vol"].uses = 1
+        s.commit()
+    page = a.get("/beheer").text
+    assert "Oude links wissen (3)" in page
+
+    r = a.post("/beheer/links/opruimen", follow_redirects=True)
+    assert "3 oude links gewist" in r.text
+    page = a.get("/beheer").text
+    assert "Oude links wissen" not in page and "Blijft" in page and "Ingetrokken" not in page
+    with SessionLocal() as s:
+        assert {lk.label for lk in s.scalars(select(InviteLink))} >= {"Blijft"}
+        assert s.scalars(select(InviteLink).where(InviteLink.is_main.is_(True))).first()
+    _, member = admin_client("Tweede Admin")
+    member_user = make_user("Gewoon Lid")
+    assert login(TestClient(app), member_user).post("/beheer/links/opruimen").status_code == 403

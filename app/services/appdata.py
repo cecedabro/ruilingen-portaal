@@ -92,12 +92,29 @@ def workplaces_by_hall(db: Session) -> tuple[dict[str, list[str]], list[str]]:
     return by_hall, everywhere
 
 
+def _tidy(name: str) -> str:
+    """A zaal or werkplek name: whitespace tidied, and without the `|` and `,` that the stored
+    werkplek lines use as separators."""
+    return " ".join(name.replace("|", " ").replace(",", " ").split())[:MAX_ITEM_LENGTH]
+
+
+def save_venue(db: Session, halls: list[tuple[str, list[str]]], everywhere: list[str]) -> None:
+    """Save zalen and werkplekken from the Beheer editor in one go. `halls` is
+    [(zaal, its werkplekken)] in display order. A werkplek travels with its block, so renaming a
+    zaal keeps its werkplekken. Empty names are dropped; blocks with the same zaal are merged."""
+    merged: dict[str, tuple[str, list[str]]] = {}
+    for name, places in halls:
+        if hall := _tidy(name):
+            merged.setdefault(hall.lower(), (hall, []))[1].extend(places)
+    by_hall = dict(list(merged.values())[:MAX_LIST_ITEMS])
+    set_list(db, "halls", list(by_hall))
+    set_workplaces(db, by_hall, everywhere)
+
+
 def set_workplaces(db: Session, by_hall: dict[str, list[str]], everywhere: list[str]) -> None:
     """Save the werkplekken from the per-zaal boxes. A name listed under several zalen becomes
     one line 'Bordes | Grote Zaal, Kleine Zaal'; a name in the "alle zalen" box has no zaal."""
-
-    def clean(name: str) -> str:
-        return " ".join(name.replace("|", " ").replace(",", " ").split())[:MAX_ITEM_LENGTH]
+    clean = _tidy
 
     everyone = {clean(n).lower() for n in everywhere if clean(n)}
     restricted: dict[str, tuple[str, list[str]]] = {}  # lowercase name -> (name, its zalen)

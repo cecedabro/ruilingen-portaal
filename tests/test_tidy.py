@@ -160,3 +160,13 @@ def test_help_is_public_and_the_banner_shows_once(people):
     d.post("/help/gezien", data={"next": "/mijn"})
     assert "Nieuw hier?" not in d.get("/mijn").text
     assert 'href="/help"' in d.get("/mijn").text  # footer link stays
+
+
+def test_roze_theme_is_a_choice_per_device(people):
+    _, s = people["sanne"]
+    r = s.post("/account/voorkeuren", data={"keep_deals": "0", "keep_read": "7", "theme": "roze"})
+    assert 'data-theme="roze"' in s.get("/aangeboden").text
+    assert 'value="roze" checked' in s.get("/account").text
+    s.cookies.set("theme", "paars")  # unknown values fall back to light
+    assert 'data-theme="light"' in s.get("/aangeboden").text
+    assert r.status_code == 200

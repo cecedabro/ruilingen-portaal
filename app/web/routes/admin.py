@@ -1,6 +1,8 @@
 """Beheer: invite links, members, the zaal/werkplek lists, the planning mail template, and
 removing someone's listing. Every route here requires an admin."""
 
+import re
+
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 from sqlalchemy.orm import Session
@@ -11,6 +13,7 @@ from app.models import User
 from app.services import appdata, demo, invites, listings, logins, members, planning
 from app.services.errors import UserError
 from app.services.transaction import run_write
+from app.shifts import DAYPARTS
 from app.web.responses import flash, redirect, render, run_action, safe_next, send_queued
 from app.web.session import require_admin
 
@@ -34,12 +37,10 @@ def _page(request: Request, db: Session, user: User, **ctx):
         main_url=invites.url(settings, main),
         links=[(link, invites.url(settings, link)) for link in invites.extra_links(db)],
         users=members.all_members(db),
-        halls=appdata.get_list(db, "halls"),
         places_by_hall=places_by_hall,
         places_everywhere=places_everywhere,
-        daypart_times="\n".join(
-            f"{name} {start}-{end}" for name, (start, end) in appdata.daypart_times(db).items()
-        ),
+        daypart_times=appdata.daypart_times(db),
+        old_links=invites.old_link_count(db),
         mail_subject=subject,
         mail_body=body,
         trade_subject=trade_subject,
@@ -97,6 +98,13 @@ def renew_main_link(request: Request, user=Depends(require_admin), db=Depends(ge
     invites.renew_main_link(db, user)
     flash(request, "Nieuwe groepslink gemaakt. De oude werkt niet meer: zet de nieuwe in de groep.")
     return redirect("/beheer#links")
+
+
+@router.post("/links/opruimen")
+def clear_old_links(request: Request, user=Depends(require_admin), db=Depends(get_db)):
+    count = invites.clear_old_links(db)
+    flash(request, f"{count} oude {'link' if count == 1 else 'links'} gewist.")
+    return redirect("/beheer#uitnodigingen")
 
 
 @router.post("/links/{link_id}/revoke")
@@ -191,38 +199,30 @@ def delete_listing(
 # ---------------------------------------------------------------- lists and mail template
 
 
-@router.post("/lijsten")
-def save_lists(
-    request: Request,
-    halls: str = Form(""),
-    daypart_times: str = Form(""),
-    user=Depends(require_admin),
-    db=Depends(get_db),
-):
-    appdata.set_list(db, "halls", halls.splitlines())
-    appdata.set_daypart_times(db, daypart_times)
-    flash(request, "Lijsten opgeslagen.")
-    return redirect("/beheer#lijsten")
+_KEY = re.compile(r"\w{1,12}")
 
 
-@router.post("/werkplekken")
-def save_workplaces(
-    request: Request,
-    hall_name: list[str] = Form([]),
-    hall_places: list[str] = Form([]),
-    everywhere: str = Form(""),
-    user=Depends(require_admin),
-    db=Depends(get_db),
-):
-    halls = {h.lower(): h for h in appdata.get_list(db, "halls")}
-    by_hall = {
-        halls[name.lower()]: text.splitlines()
-        for name, text in zip(hall_name, hall_places, strict=False)
-        if name.lower() in halls
-    }
-    appdata.set_workplaces(db, by_hall, everywhere.splitlines())
-    flash(request, "Werkplekken opgeslagen.")
-    return redirect("/beheer#werkplekken")
+def _texts(form, name: str) -> list[str]:
+    return [v for v in form.getlist(name) if isinstance(v, str)]
+
+
+@router.post("/zalen")
+async def save_venue(request: Request, user=Depends(require_admin), db=Depends(get_db)):
+    """Zalen, the werkplekken per zaal and the dagdeel times: one form, one save. It's async only
+    to read the repeated, dynamically named fields (`places_<key>`, one set per zaal)."""
+    form = await request.form()
+    halls = [
+        (name, _texts(form, f"places_{key}"))
+        for key, name in zip(_texts(form, "hall_key"), _texts(form, "hall"), strict=False)
+        if _KEY.fullmatch(key)
+    ]
+    appdata.save_venue(db, halls, _texts(form, "places_all"))
+    times = "\n".join(
+        f"{part} {form.get(part + '_start', '')}-{form.get(part + '_end', '')}" for part in DAYPARTS
+    )
+    appdata.set_daypart_times(db, times)
+    flash(request, "Zalen en werkplekken opgeslagen.")
+    return redirect("/beheer#zalen")
 
 
 @router.post("/mail")

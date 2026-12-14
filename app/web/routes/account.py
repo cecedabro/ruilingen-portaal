@@ -9,7 +9,7 @@ from app.models import User
 from app.services import logins, members
 from app.services.errors import UserError
 from app.services.transaction import run_write
-from app.web.responses import flash, redirect, render, send_queued
+from app.web.responses import THEMES, flash, redirect, render, send_queued
 from app.web.session import log_out, require_user
 
 router = APIRouter()
@@ -72,7 +72,7 @@ def save_preferences(
     db.commit()
     flash(request, "Voorkeuren opgeslagen.")
     response = redirect("/account#voorkeuren")
-    if theme in ("light", "dark"):  # per device, like the moon button in the header
+    if theme in THEMES:  # per device, like the moon button in the header
         response.set_cookie(
             "theme",
             theme,

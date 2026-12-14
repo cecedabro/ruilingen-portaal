@@ -63,8 +63,15 @@
 </form>
 
 {% if links %}
-<section class="form">
-  <h2>Uitnodigingen</h2>
+<section class="form" id="uitnodigingen">
+  <div class="sechead">
+    <h2>Uitnodigingen</h2>
+    {% if old_links %}
+    <form class="inline" method="post" action="/beheer/links/opruimen" data-confirm="{{ old_links }} oude {{ 'link' if old_links == 1 else 'links' }} wissen? Links die nog werken blijven staan.">
+      <button class="linkish" type="submit">Oude links wissen ({{ old_links }})</button>
+    </form>
+    {% endif %}
+  </div>
   <div class="table-wrap">
   <table class="table">
     <thead><tr><th>Link</th><th>Gebruikt</th><th>Geldig tot</th><th></th></tr></thead>
@@ -127,25 +134,56 @@
   </div>
 </form>
 
-<form class="form" method="post" action="/beheer/lijsten" id="lijsten">
-  <h2>Zalen en dagdelen</h2>
-  <div class="field"><label for="lh">Zalen <span class="opt">één per regel</span></label>
-    <textarea id="lh" name="halls" rows="4">{{ halls | join("\n") }}</textarea></div>
-  <div class="field"><label for="ld">Standaardtijden per dagdeel <span class="opt">bijv. avond 18:00-23:00</span></label>
-    <textarea id="ld" name="daypart_times" rows="3">{{ daypart_times }}</textarea></div>
-  <div><button class="btn primary" type="submit">Opslaan</button></div>
-</form>
+{% macro chip(name, value) -%}
+<span class="chip"><input name="{{ name }}" value="{{ value }}" maxlength="60" size="{{ [value | length + 1, 4] | max }}" aria-label="Werkplek"><button type="button" class="chip-x" aria-label="{{ value }} verwijderen" hidden>×</button></span>
+{%- endmacro %}
 
-<form class="form" method="post" action="/beheer/werkplekken" id="werkplekken">
-  <h2>Werkplekken</h2>
-  <p class="meta">Per zaal de werkplekken die daar bij horen, één per regel. Kies je in het formulier een zaal, dan zie je alleen die. Sla nieuwe zalen eerst hierboven op.</p>
+{% macro zaal(key, name, places) -%}
+<fieldset class="zaal" data-zaal>
+  <input type="hidden" name="hall_key" value="{{ key }}">
+  <div class="zaal-head">
+    <input class="zaal-name" name="hall" value="{{ name }}" maxlength="60" placeholder="Nieuwe zaal" aria-label="Naam van de zaal">
+    <button class="linkish danger" type="button" data-remove-zaal hidden>Zaal weghalen</button>
+  </div>
+  <div class="chips">
+    {%- for place in places %}{{ chip("places_" ~ key, place) }}{% endfor %}
+    <input class="chip-new" name="places_{{ key }}" maxlength="60" placeholder="+ Werkplek" aria-label="Nieuwe werkplek{{ ' in ' ~ name if name }}">
+  </div>
+</fieldset>
+{%- endmacro %}
+
+<form class="form" method="post" action="/beheer/zalen" id="zalen" data-venue>
+  <h2>Zalen en werkplekken</h2>
+  <p class="meta">Per zaal de werkplekken die daarbij horen. Kies je in het formulier een zaal, dan zie je alleen die werkplekken. Tik op een naam om hem te wijzigen, op × om hem weg te halen. Pas na <b>Opslaan</b> staat het erin.<span class="nojs"> Zonder JavaScript haal je iets weg door de naam leeg te maken.</span></p>
   {% for hall, names in places_by_hall.items() %}
-  <div class="field"><label for="wp{{ loop.index }}">In {{ hall }}</label>
-    <input type="hidden" name="hall_name" value="{{ hall }}">
-    <textarea id="wp{{ loop.index }}" name="hall_places" rows="4">{{ names | join("\n") }}</textarea></div>
+  {{ zaal(loop.index, hall, names) }}
   {% endfor %}
-  <div class="field"><label for="wpa">In elke zaal <span class="opt">bijv. Overig</span></label>
-    <textarea id="wpa" name="everywhere" rows="3">{{ places_everywhere | join("\n") }}</textarea></div>
-  <div><button class="btn primary" type="submit">Opslaan</button></div>
+  <div data-new-zaal>{{ zaal("n", "", []) }}</div>
+  <div><button class="btn" type="button" data-add-zaal hidden>+ Zaal</button></div>
+
+  <fieldset class="zaal">
+    <div class="zaal-head"><b>In elke zaal</b> <span class="meta">bijv. Overig</span></div>
+    <div class="chips">
+      {%- for place in places_everywhere %}{{ chip("places_all", place) }}{% endfor %}
+      <input class="chip-new" name="places_all" maxlength="60" placeholder="+ Werkplek" aria-label="Nieuwe werkplek voor elke zaal">
+    </div>
+  </fieldset>
+
+  <fieldset class="field">
+    <legend>Standaardtijden per dagdeel <span class="opt">vult begin en eind in bij Geven</span></legend>
+    {% for part, (start, end) in daypart_times.items() %}
+    <div class="timerow">
+      <span>{{ part }}</span>
+      <input type="time" name="{{ part }}_start" value="{{ start }}" aria-label="{{ part }}, begin" required>
+      <span aria-hidden="true">–</span>
+      <input type="time" name="{{ part }}_end" value="{{ end }}" aria-label="{{ part }}, eind" required>
+    </div>
+    {% endfor %}
+  </fieldset>
+
+  <div class="actions">
+    <button class="btn primary" type="submit">Opslaan</button>
+    <span class="meta" data-dirty hidden>Niet opgeslagen</span>
+  </div>
 </form>
 {% endblock %}

@@ -65,6 +65,29 @@ def extra_links(db: Session, limit: int = 50) -> list[InviteLink]:
     )
 
 
+def _old_links(db: Session) -> list[InviteLink]:
+    """Extra links that no longer work (revoked, expired or used up)."""
+    return [
+        link
+        for link in db.scalars(select(InviteLink).where(InviteLink.is_main.is_(False)))
+        if link.status != "actief"
+    ]
+
+
+def old_link_count(db: Session) -> int:
+    return len(_old_links(db))
+
+
+def clear_old_links(db: Session) -> int:
+    """Delete the extra links that no longer work, so the list on Beheer only shows live ones.
+    People who joined through them stay members; the group link is never touched."""
+    old = _old_links(db)
+    for link in old:
+        db.delete(link)
+    db.commit()
+    return len(old)
+
+
 def create_link(
     db: Session,
     admin: User,

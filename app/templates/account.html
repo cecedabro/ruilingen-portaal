@@ -45,8 +45,9 @@
   </fieldset>
   <fieldset class="field">
     <legend>Thema op dit apparaat</legend>
-    <label class="check"><input type="radio" name="theme" value="light" {% if theme != "dark" %}checked{% endif %}><span>Licht</span></label>
+    <label class="check"><input type="radio" name="theme" value="light" {% if theme == "light" %}checked{% endif %}><span>Licht</span></label>
     <label class="check"><input type="radio" name="theme" value="dark" {% if theme == "dark" %}checked{% endif %}><span>Donker</span></label>
+    <label class="check"><input type="radio" name="theme" value="roze" {% if theme == "roze" %}checked{% endif %}><span>Roze</span></label>
   </fieldset>
   <div><button class="btn primary" type="submit">Opslaan</button></div>
 </form>

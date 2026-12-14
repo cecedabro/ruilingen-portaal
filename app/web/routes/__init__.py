@@ -5,7 +5,7 @@ auth       /login, /join/<code>, /login/<token>, /email/<token>, /logout
 board      /aangeboden, /gezocht, /mijn, /meldingen (and clearing them)
 listings   /plaatsen and the actions on listings and reactions
 account    /account = Profiel (name, preferences, notification email, devices, delete)
-admin      /beheer (invite links, members, lists, mail template, removing shifts)
+admin      /beheer (invites, members, zalen/werkplekken/times, mail template, removing shifts)
 """
 
 from app.web.routes import account, admin, auth, board, listings, public
