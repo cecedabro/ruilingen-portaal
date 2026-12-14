@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
-from app.models import User
+from app.models import InviteLink, User
 from app.services import appdata, demo, invites, listings, logins, members, planning
 from app.services.errors import UserError
 from app.services.transaction import run_write
@@ -53,7 +53,19 @@ def _page(request: Request, db: Session, user: User, **ctx):
 
 @router.get("", response_class=HTMLResponse)
 def admin_page(request: Request, user=Depends(require_admin), db=Depends(get_db)):
-    return _page(request, db, user)
+    # A link made a moment ago is shown once. It travels in the session so the POST that made
+    # it can redirect (reloading the page then doesn't make a second one).
+    fresh = request.session.pop("fresh_link", None)
+    ctx = {}
+    if fresh and fresh.get("kind") == "invite":
+        link = db.get(InviteLink, fresh["id"])
+        if link is not None:
+            ctx["new_link"] = (link, invites.url(get_settings(), link))
+    elif fresh and fresh.get("kind") == "login":
+        target = db.get(User, fresh["id"])
+        if target is not None:
+            ctx["user_link"] = (target, fresh["url"])
+    return _page(request, db, user, **ctx)
 
 
 # ---------------------------------------------------------------- invite links
@@ -68,7 +80,7 @@ def _optional_int(value: str) -> int | None:
     return int(value)
 
 
-@router.post("/links", response_class=HTMLResponse)
+@router.post("/links")
 def create_link(
     request: Request,
     label: str = Form(""),
@@ -90,7 +102,9 @@ def create_link(
     except UserError as e:
         flash(request, str(e), "error")
         return redirect("/beheer#links")
-    return _page(request, db, user, new_link=(link, invites.url(get_settings(), link)))
+    db.flush()
+    request.session["fresh_link"] = {"kind": "invite", "id": link.id}
+    return redirect("/beheer#links")
 
 
 @router.post("/links/main")
@@ -121,7 +135,7 @@ def revoke_link(request: Request, link_id: int, user=Depends(require_admin), db=
 # ---------------------------------------------------------------- members
 
 
-@router.post("/users/{user_id}/link", response_class=HTMLResponse)
+@router.post("/users/{user_id}/link")
 def login_link(request: Request, user_id: int, user=Depends(require_admin), db=Depends(get_db)):
     """A one-time login link for a member who lost their phone (valid 24 hours)."""
     target = db.get(User, user_id)
@@ -129,7 +143,8 @@ def login_link(request: Request, user_id: int, user=Depends(require_admin), db=D
         flash(request, "Dat lid bestaat niet (meer).", "error")
         return redirect("/beheer#leden")
     link = logins.make_link(db, get_settings(), target, minutes=ADMIN_LOGIN_LINK_MINUTES)
-    return _page(request, db, user, user_link=(target, link))
+    request.session["fresh_link"] = {"kind": "login", "id": target.id, "url": link}
+    return redirect("/beheer#leden")
 
 
 @router.post("/users/{user_id}/admin")
@@ -159,7 +174,7 @@ def delete_member(
 ):
     target = db.get(User, user_id)
     if target is None or target.id == user.id:
-        flash(request, "Je eigen account verwijder je via Account.", "error")
+        flash(request, "Je eigen account verwijder je via Profiel.", "error")
         return redirect("/beheer#leden")
     name = target.name
     try:

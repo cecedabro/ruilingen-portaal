@@ -20,10 +20,14 @@ function init(root) {
     btn.addEventListener("click", function (e) {
       e.preventDefault();
       var html = document.documentElement;
-      var next = html.dataset.theme === "dark" ? "light" : "dark";
-      html.dataset.theme = next;
       var secure = location.protocol === "https:" ? "; secure" : "";
-      document.cookie = "theme=" + next + "; max-age=31536000; path=/; samesite=lax" + secure;
+      var m = document.cookie.match(/(?:^|; )theme_base=(light|roze)/);
+      var base = html.dataset.theme === "dark" ? (m ? m[1] : "light") : html.dataset.theme;
+      var next = html.dataset.theme === "dark" ? base : "dark";
+      html.dataset.theme = next;
+      var opts = "; max-age=31536000; path=/; samesite=lax" + secure;
+      document.cookie = "theme=" + next + opts;
+      document.cookie = "theme_base=" + base + opts;
       btn.setAttribute("aria-label", next === "dark" ? "Licht thema" : "Donker thema");
     });
   });
@@ -171,6 +175,7 @@ function init(root) {
       form.dataset.kind = e.target.value;
       form.querySelectorAll(".only-offer").forEach(function (f) { f.disabled = e.target.value !== "offer"; });
       form.querySelectorAll(".only-wanted").forEach(function (f) { f.disabled = e.target.value !== "wanted"; });
+      form.querySelectorAll(".flash.error, .overnight-hint").forEach(function (n) { n.hidden = true; });
       history.replaceState(history.state, "", e.target.value === "wanted" ? "/plaatsen?soort=gezocht" : "/plaatsen");
     });
   });

@@ -19,7 +19,7 @@ confirmed. A proposal outside the poster's stated wish is allowed (the poster se
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -29,6 +29,7 @@ from app.models import (
     Listing,
     ListingStatus,
     Mode,
+    Notification,
     Reaction,
     ReactionStatus,
     User,
@@ -338,19 +339,37 @@ def react(
     except IntegrityError:  # uq_reaction_pending: a double click or a second tab
         raise UserError("Je hebt hier al op gereageerd.") from None
 
-    when = fmt_date(listing.date)
-    if listing.kind == Kind.WANTED:
-        text = f"{user.name} biedt je een {reaction.offer_type}-dienst aan op {when}."
-    elif reaction.offer_type:
-        text = (
-            f"{user.name} stelt een ruil voor: je {listing.shift_type}-dienst van {when} "
-            f"tegen een {reaction.offer_type}-dienst op {fmt_date(reaction.offer_date)}."
-        )
-    else:
-        text = f"{user.name} wil je {listing.shift_type}-dienst van {when} overnemen."
     last_day = max(listing.date, reaction.offer_date or listing.date)
+    text = _reaction_text(listing, reaction)
     notify(db, listing.user, text, f"/mijn#l{listing.id}", about=last_day, mail=True)
     return reaction
+
+
+def _reaction_text(listing: Listing, reaction: Reaction) -> str:
+    """The owner's "someone reacted" notification. Also how that notification is found again
+    to take it back (see `_retract`), so it must be the same every time."""
+    when = fmt_date(listing.date)
+    name = reaction.user.name
+    if listing.kind == Kind.WANTED:
+        return f"{name} biedt je een {reaction.offer_type}-dienst aan op {when}."
+    if reaction.offer_type:
+        return (
+            f"{name} stelt een ruil voor: je {listing.shift_type}-dienst van {when} "
+            f"tegen een {reaction.offer_type}-dienst op {fmt_date(reaction.offer_date)}."
+        )
+    return f"{name} wil je {listing.shift_type}-dienst van {when} overnemen."
+
+
+def _retract(db: Session, listing: Listing, reaction: Reaction) -> None:
+    """Remove the owner's "someone reacted" notification once that reaction is over (withdrawn,
+    declined, expired or accepted), so the bell doesn't list things that no longer apply."""
+    db.execute(
+        delete(Notification).where(
+            Notification.user_id == listing.user_id,
+            Notification.link == f"/mijn#l{listing.id}",
+            Notification.text == _reaction_text(listing, reaction),
+        )
+    )
 
 
 def withdraw(db: Session, user: User, reaction_id: int) -> None:
@@ -362,6 +381,7 @@ def withdraw(db: Session, user: User, reaction_id: int) -> None:
         raise UserError("Deze reactie loopt niet meer.")
     reaction.status = ReactionStatus.WITHDRAWN
     reaction.decided_at = utcnow()
+    _retract(db, reaction.listing, reaction)
 
 
 def _pending_on_my_listing(db: Session, owner: User, reaction_id: int) -> Reaction:
@@ -377,12 +397,14 @@ def decline(db: Session, owner: User, reaction_id: int) -> None:
     reaction = _pending_on_my_listing(db, owner, reaction_id)
     reaction.status = ReactionStatus.DECLINED
     reaction.decided_at = utcnow()
-    when = fmt_date(reaction.listing.date)
+    _retract(db, reaction.listing, reaction)
+    listing = reaction.listing
     notify(
         db,
         reaction.user,
-        f"{owner.name} heeft je reactie op {when} afgewezen.",
-        about=reaction.listing.date,
+        f"{owner.name} heeft je reactie op de {listing.shift_type}-dienst van "
+        f"{fmt_date(listing.date)} afgewezen.",
+        about=listing.date,
     )
 
 
@@ -411,9 +433,11 @@ def accept(db: Session, owner: User, reaction_id: int, *, today: date) -> Listin
     db.expire_all()  # the UPDATEs bypassed the ORM; reload what we read next
 
     when = fmt_date(listing.date)
+    _retract(db, listing, reaction)
     for other in listing.pending_reactions:
         other.status = ReactionStatus.EXPIRED
         other.decided_at = now
+        _retract(db, listing, other)
         notify(
             db,
             other.user,
@@ -444,6 +468,7 @@ def _close(db: Session, listing: Listing, reason: str) -> None:
     for other in listing.pending_reactions:
         other.status = ReactionStatus.EXPIRED
         other.decided_at = now
+        _retract(db, listing, other)
         notify(db, other.user, reason, about=listing.date)
 
 

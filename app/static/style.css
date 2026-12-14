@@ -384,3 +384,6 @@ header.top{view-transition-name:header}
   :root[data-theme="roze"] .tabbar a{border-radius:999px;border-bottom:0}
   :root[data-theme="roze"] .tabbar a[aria-current="page"]{background:var(--accent-soft);border-bottom:0}
 }
+
+.tight{margin-top:4px}
+:root[data-theme="roze"]{accent-color:var(--accent)}

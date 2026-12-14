@@ -31,7 +31,8 @@ def _account_page(request: Request, db, user, **ctx):
 
 @router.get("/account", response_class=HTMLResponse)
 def account(request: Request, user=Depends(require_user), db=Depends(get_db)):
-    return _account_page(request, db, user)
+    # The one-time device link made a moment ago (see device_link): shown once.
+    return _account_page(request, db, user, device_link=request.session.pop("device_link", None))
 
 
 @router.post("/account")
@@ -73,13 +74,17 @@ def save_preferences(
     flash(request, "Voorkeuren opgeslagen.")
     response = redirect("/account#voorkeuren")
     if theme in THEMES:  # per device, like the moon button in the header
-        response.set_cookie(
-            "theme",
-            theme,
-            max_age=365 * 86400,
-            samesite="lax",
-            secure=get_settings().secure_cookies,
-        )
+        cookies = {"theme": theme}
+        if theme != "dark":
+            cookies["theme_base"] = theme
+        for name, value in cookies.items():
+            response.set_cookie(
+                name,
+                value,
+                max_age=365 * 86400,
+                samesite="lax",
+                secure=get_settings().secure_cookies,
+            )
     return response
 
 
@@ -116,11 +121,12 @@ def remove_email(request: Request, user=Depends(require_user), db=Depends(get_db
     return redirect("/account#email")
 
 
-@router.post("/account/device-link", response_class=HTMLResponse)
+@router.post("/account/device-link")
 def device_link(request: Request, user=Depends(require_user), db=Depends(get_db)):
     """A one-time link to open on another device (shown once, on this page)."""
     link = logins.make_link(db, get_settings(), user)
-    return _account_page(request, db, user, device_link=link)
+    request.session["device_link"] = link
+    return redirect("/account")
 
 
 @router.post("/account/logout-everywhere")

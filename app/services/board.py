@@ -104,7 +104,15 @@ def my_listings(db: Session, user: User, now: datetime) -> list[Listing]:
                 items.append(lst)
         elif (deal := Deal.of(lst)) and deal.involves(user) and deal_still_shown(deal, user, now):
             items.append(lst)
-    items.sort(key=lambda lst: (lst.status == ListingStatus.TAKEN, lst.date, lst.info.sort_key))
+
+    # A swap still waiting for the mail to planning comes first (that's what needs doing), then
+    # open shifts, then swaps that were already mailed.
+    def rank(lst: Listing) -> int:
+        if lst.status != ListingStatus.TAKEN:
+            return 1
+        return 2 if lst.mail_sent_at else 0
+
+    items.sort(key=lambda lst: (rank(lst), lst.date, lst.info.sort_key))
     return items
 
 

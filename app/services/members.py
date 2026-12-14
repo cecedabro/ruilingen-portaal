@@ -25,7 +25,7 @@ def check_name(db: Session, name: str, exclude_id: int | None = None) -> str:
     if db.scalar(stmt) is not None:
         raise UserError(
             "Die naam is al in gebruik. Ben jij dat op een ander apparaat? "
-            "Koppel dit apparaat via Account op je andere apparaat, of vraag een beheerder."
+            "Koppel dit apparaat via Profiel op je andere apparaat, of vraag een beheerder."
         )
     return name
 

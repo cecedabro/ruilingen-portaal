@@ -64,7 +64,7 @@
     <a href="/privacy">Privacy</a>
     {% if user %}
       {% if user.is_admin %}<a href="/beheer">Beheer</a>{% endif %}
-      <form class="inline" method="post" action="/logout"><button class="linkish" type="submit">Uitloggen</button></form>
+      <form class="inline" method="post" action="/logout" data-confirm="Uitloggen? Om weer in te loggen heb je een nieuwe link nodig, van een beheerder of via Profiel op je andere apparaat."><button class="linkish" type="submit">Uitloggen</button></form>
     {% endif %}
   </footer>
 </main>

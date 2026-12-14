@@ -4,14 +4,14 @@
 <div class="form narrow">
 {% if done %}
   <h2>E-mailadres bevestigd</h2>
-  <p>Je krijgt meldingen nu ook per mail. Uitzetten kan via Account.</p>
+  <p>Je krijgt meldingen nu ook per mail. Uitzetten kan via Profiel.</p>
 {% elif valid %}
   <h2>E-mailadres bevestigen</h2>
   <p><b>{{ email }}</b> gebruiken voor meldingen?</p>
   <form method="post"><button class="btn primary" type="submit">Bevestigen</button></form>
 {% else %}
   <h2>Deze link werkt niet meer</h2>
-  <p>Hij is verlopen of al gebruikt. Vul je adres opnieuw in via Account.</p>
+  <p>Hij is verlopen of al gebruikt. Vul je adres opnieuw in via Profiel.</p>
 {% endif %}
 </div>
 {% endblock %}

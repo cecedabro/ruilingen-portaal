@@ -27,6 +27,21 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   ivory white, soft shadows instead of borders, round shapes and a floating tab bar. No green:
   Bevestigen is white with a pink edge.
 - The routes `/beheer/lijsten` and `/beheer/werkplekken` are replaced by `/beheer/zalen`.
+- **After a test round:**
+  - Mijn lists a swap that still needs its mail to planning first, then open shifts, then
+    swaps that were already mailed.
+  - The bell no longer keeps "X wil je dienst overnemen" once that reaction is withdrawn,
+    declined, expired or confirmed (and re-reacting no longer doubles it). "Afgewezen" names the
+    shift.
+  - Uitloggen asks first and says you'll need a new link.
+  - Making an invite, a login link or a device link now redirects, so reloading no longer makes a
+    second one (the link is shown once).
+  - The moon button in the header returns to the theme you left (roze or light), roze radios are
+    pink, Plaatsen no longer keeps an old error banner when you switch Geven/Nemen, and a
+    missing field gives the app's Dutch message instead of the browser's.
+  - Wording: "Account" is "Profiel" everywhere; Help tells you to ask in the group chat who the
+    beheerder is; clearer hint under "In elke zaal"; a Soort label on "Wat wil je terug?".
+  - Beheer's inline style (blocked by our own CSP) is a CSS class now.
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none

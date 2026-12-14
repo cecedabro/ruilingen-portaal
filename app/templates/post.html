@@ -4,7 +4,7 @@
 {% set offer = kind == "offer" %}
 {# Both variants are in the page; switching is instant (app.js / CSS). The hidden variant's
    fieldsets are disabled, so they're neither validated nor submitted. #}
-<form class="form" method="post" action="/plaatsen" data-kind="{{ kind }}" data-kind-switch>
+<form class="form" method="post" action="/plaatsen" data-kind="{{ kind }}" data-kind-switch novalidate>
   <div class="seg" role="radiogroup" aria-label="Wat wil je?">
     <label><input type="radio" name="kind" value="offer" {% if offer %}checked{% endif %}><span>Geven</span></label>
     <label><input type="radio" name="kind" value="wanted" {% if not offer %}checked{% endif %}><span>Nemen</span></label>
@@ -68,6 +68,7 @@
       <div class="field"><label for="wf">Van</label><input type="date" id="wf" name="want_from" min="{{ today.isoformat() }}" value="{{ form.want_from or '' }}"></div>
       <div class="field"><label for="wt">Tot en met</label><input type="date" id="wt" name="want_to" min="{{ today.isoformat() }}" value="{{ form.want_to or '' }}"></div>
     </div>
+    <p class="meta">Soort</p>
     <div class="typepick">
       {% for t in SHIFT_TYPES %}<label><input type="checkbox" name="want_types" value="{{ t }}" {% if t in (form.want_types or []) %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
     </div>

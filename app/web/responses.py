@@ -76,6 +76,17 @@ def theme_of(request: Request) -> str:
     return theme if theme in THEMES else "light"
 
 
+def toggled_theme(request: Request) -> tuple[str, str]:
+    """The moon/sun button: dark <-> whatever you had before (light or roze).
+    Returns (new theme, the non-dark theme to remember in cookie `theme_base`)."""
+    base = request.cookies.get("theme_base", "")
+    base = base if base in ("light", "roze") else "light"
+    current = theme_of(request)
+    if current == "dark":
+        return base, base
+    return "dark", current
+
+
 def flash(request: Request, text: str, kind: str = "ok") -> None:
     """A one-time message shown on the next page ("ok" or "error")."""
     request.session["flash"] = [*request.session.get("flash", []), [kind, text]]

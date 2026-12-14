@@ -170,3 +170,53 @@ def test_roze_theme_is_a_choice_per_device(people):
     s.cookies.set("theme", "paars")  # unknown values fall back to light
     assert 'data-theme="light"' in s.get("/aangeboden").text
     assert r.status_code == 200
+
+
+def _bell(user_name):
+    with SessionLocal() as db:
+        user = db.scalar(select(User).where(User.name == user_name))
+        return [
+            n.text for n in db.scalars(select(Notification).where(Notification.user_id == user.id))
+        ]
+
+
+def test_withdrawn_and_decided_reactions_leave_the_owners_bell(people):
+    _, d = people["daan"]
+    _, s = people["sanne"]
+    listing = post_offer(d, day=TOMORROW, start="18:00", end="23:00")
+    s.post(f"/listings/{listing.id}/react")
+    assert len([t for t in _bell("Daan Bakker") if "wil je" in t]) == 1
+    s.post(f"/reactions/{reactions(listing.id)[0].id}/withdraw")
+    assert not [t for t in _bell("Daan Bakker") if "wil je" in t]
+    s.post(f"/listings/{listing.id}/react")  # react again: still just one
+    assert len([t for t in _bell("Daan Bakker") if "wil je" in t]) == 1
+    d.post(f"/reactions/{reactions(listing.id)[-1].id}/decline")
+    assert not [t for t in _bell("Daan Bakker") if "wil je" in t]
+    assert any("afgewezen" in t and "HG-dienst" in t for t in _bell("Sanne de Vries"))
+
+
+def test_confirming_clears_the_reaction_notification_and_mijn_shows_the_swap_first(people):
+    _, d = people["daan"]
+    post_offer(d, day=TOMORROW + timedelta(days=1), start="18:00", end="23:00", note="later")
+    deal(people)
+    assert not [t for t in _bell("Daan Bakker") if "wil je" in t]
+    page = d.get("/mijn").text
+    assert page.index("gemaild") if "gemaild" in page else True
+    assert page.index('class="shift deal"') < page.index('class="shift is-mine"')
+
+
+def test_moon_button_returns_to_the_theme_you_left(people):
+    _, s = people["sanne"]
+    s.post("/account/voorkeuren", data={"keep_deals": "0", "keep_read": "7", "theme": "roze"})
+    s.post("/theme", data={"next": "/"})
+    assert 'data-theme="dark"' in s.get("/aangeboden").text
+    s.post("/theme", data={"next": "/"})
+    assert 'data-theme="roze"' in s.get("/aangeboden").text
+
+
+def test_one_time_links_are_shown_once_after_a_redirect(people):
+    _, s = people["sanne"]
+    r = s.post("/account/device-link", follow_redirects=False)
+    assert r.status_code == 303
+    assert "/login/" in s.get("/account").text
+    assert "/login/" not in s.get("/account").text

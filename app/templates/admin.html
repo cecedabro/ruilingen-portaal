@@ -119,7 +119,7 @@
     <input id="ms" name="subject" maxlength="200" value="{{ mail_subject }}"></div>
   <div class="field"><label for="mb">Tekst</label>
     <textarea id="mb" name="body" rows="12" class="mono-area">{{ mail_body }}</textarea></div>
-  <h2 style="margin-top:4px">Bij een ruil (twee diensten)</h2>
+  <h2 class="tight">Bij een ruil (twee diensten)</h2>
   <div class="field"><label for="ts">Onderwerp</label>
     <input id="ts" name="trade_subject" maxlength="200" value="{{ trade_subject }}"></div>
   <div class="field"><label for="tb">Tekst</label>
@@ -162,7 +162,7 @@
   <div><button class="btn" type="button" data-add-zaal hidden>+ Zaal</button></div>
 
   <fieldset class="zaal">
-    <div class="zaal-head"><b>In elke zaal</b> <span class="meta">bijv. Overig</span></div>
+    <div class="zaal-head"><b>In elke zaal</b> <span class="meta">staan bij elke zaal in het formulier</span></div>
     <div class="chips">
       {%- for place in places_everywhere %}{{ chip("places_all", place) }}{% endfor %}
       <input class="chip-new" name="places_all" maxlength="60" placeholder="+ Werkplek" aria-label="Nieuwe werkplek voor elke zaal">
