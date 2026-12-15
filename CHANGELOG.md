@@ -14,6 +14,12 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   Reference manifests for a separate test deployment are in `deploy/homelab-test/`.
 - **Guessing is slowed down:** after 10 failed tries in 10 minutes from one IP, `/join/<code>` and
   `/login/<token>` answer "Te veel pogingen" (failures only, in memory; a taken name doesn't count).
+- **Style guide:** `docs/styleguide.html` shows every component in light, dark and roze side by
+  side, using the real stylesheet. All colours now come from tokens (a few were hardcoded), radio
+  buttons use the theme colour, and a lost Beheer spacing rule is back. A test keeps the
+  stylesheet, the templates and the style guide in step.
+- **Docs for newcomers:** README and CONTRIBUTING rewritten: run it locally step by step, a first
+  tour, where things go, styling rules.
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none

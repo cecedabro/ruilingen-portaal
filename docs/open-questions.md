@@ -10,7 +10,7 @@ answered. Changing a default is usually a config value or a small change.
 | Notifications: email or push? | In-app bell for everyone; **email** for those who added an address (can be turned off). | Web push later (needs the site on the iPhone home screen). |
 | Extra fields (event, location, dress code)? | None; the free-text **note** (200 chars) covers it. | Add columns + form fields. |
 | Induction shifts (`I`)? | Swappable like any other type. | Remove `I` from `SHIFT_TYPES` in `app/shifts.py`. |
-| Several shifts per person? Limits? | No limit on reacting. Max **30 open listings** per person (anti-spam). | `MAX_OPEN_LISTINGS` in `app/services.py` |
+| Several shifts per person? Limits? | No limit on reacting. Max **30 open listings** per person (anti-spam). | `MAX_OPEN_LISTINGS` in `app/services/listings.py` |
 | Auto-accept the first reaction? | **No**: the owner always chooses (double confirmation). | Would be an option per listing. |
 | Past listings / history? | Hidden from the boards the day after; completed swaps stay in "Mijn ruilen". Everything is **deleted 6 weeks** after the shift date. | `RETENTION_DAYS` |
 | Who is admin? | The first admin via `python -m app.cli admin-link`; then admins promote members or send a single-use admin link from Beheer. Admins manage links and members, and can delete shifts. | |

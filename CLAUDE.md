@@ -53,4 +53,6 @@ Conventions and merge rules: CONTRIBUTING.md.
 Lean: server-rendered HTML, plain form POST → redirect, no JS framework, system fonts, no
 explanations of shift codes (everyone knows them). `app.js` is progressive enhancement only
 (tab prefetch + in-place swaps, filters, copy, confirms, theme); every page works without it.
-Design tokens are CSS variables at the top of style.css; dark mode redefines them.
+All styling lives in style.css (no inline styles, no hardcoded colours in rules): design
+tokens are CSS variables at the top; dark and roze redefine them. Every class must appear in
+docs/styleguide.html (tests/test_styleguide.py checks it); update it when you add or change a component.

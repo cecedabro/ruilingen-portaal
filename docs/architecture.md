@@ -44,6 +44,7 @@ app/
     listings.py        post / react / confirm / withdraw / remove; Deal (a completed swap)
     invites.py         invite links: the group-chat link, extra links, admin links
     logins.py          one-time login links, email verification
+    ratelimit.py       slows down guessing of invite codes and login tokens
     members.py         names, admin role, deleting members
     appdata.py         runtime settings (zaal/werkplek lists, mail template)
     planning.py        the email to planning, with the admin-editable template
@@ -57,9 +58,10 @@ app/
     responses.py       render(), flash(), redirect(), run_action(), static cache busting
     routes/            public, auth, board, listings, account, admin
   templates/         Jinja2 pages; _macros.html holds the shift card
-  static/            style.css, app.js, icon.svg
+  static/            style.css (all styling), app.js (progressive enhancement), icon.svg
 migrations/          Alembic migrations (run at container start)
 tests/               pytest, one file per area
+docs/styleguide.html every class of style.css in the three themes (open in a browser)
 ```
 
 **Dependency direction:** routes → services → models. Services never import from `web/`;
@@ -70,7 +72,7 @@ makes it obvious where a change belongs:
 |---|---|
 | a rule ("max 30 open listings", "only the owner can confirm") | `services/` |
 | what a page shows or which form fields exist | `templates/` + the route in `web/routes/` |
-| how it looks | `static/style.css` |
+| how it looks | `static/style.css` (check it in `docs/styleguide.html`) |
 | a stored field | `models.py` + a migration (see below) |
 
 ## A request, step by step
@@ -104,19 +106,23 @@ turns it into an error flash and the same redirect.
   bar, flash messages, footer); `_macros.html` has the shift card used on every board: a
   `<details>` element whose two-line summary (day + time + type, then who + status) is the
   list view, and which opens on tap to show zaal/werkplek/opmerking and the actions.
-- **No framework.** `static/app.js` (~150 lines) only does progressive enhancement:
+- **No framework.** `static/app.js` (~300 lines) only does progressive enhancement:
   - *instant navigation*: the four tabs are fetched in the background after a page loads
     (with an `X-Prefetch` header) and links swap `<body>` in place instead of reloading. A
     background fetch never uses up flash messages (`render()` checks the header), and
     `/meldingen` is never prefetched because opening it marks notifications read;
   - filters apply on change; Geven/Nemen switches without a request; a dagdeel fills in typical times;
-  - copy buttons, "are you sure?" dialogs, the light/dark switch (cookie `theme`), the pill
-    editor for zalen and werkplekken on Beheer.
+  - copy buttons, "are you sure?" dialogs, the theme button (light → dark → roze, cookie
+    `theme`), the pill editor for zalen and werkplekken on Beheer.
   Without JavaScript everything still works with full page loads.
-- **Styling.** One stylesheet with design tokens (CSS variables) at the top; dark mode
-  redefines the tokens under `[data-theme="dark"]` (and the pink "Zijde" theme under
-  `[data-theme="roze"]`, chosen in Profiel), which the server sets from the cookie
-  (so no flash of the wrong theme). System fonts only.
+- **Styling.** All of it is in `static/style.css`: no inline styles (the CSP blocks them) and
+  no hardcoded colours in rules. Design tokens (CSS variables) sit at the top. The dark and roze
+  themes redefine the tokens under `[data-theme="dark"]` / `[data-theme="roze"]`. The server
+  puts that attribute on `<html>` from the cookie, so there's no flash of the wrong theme. The
+  theme selectors work on any element, which lets `docs/styleguide.html` show all three themes
+  side by side. `tests/test_styleguide.py` checks that every class in the stylesheet appears in
+  the style guide, that templates only use defined classes, and that nothing styles itself
+  inline. System fonts only.
 - **Caching.** Asset URLs carry `?v=<hash of all static files>`, so they're cached for a year
   and a deploy still reaches everyone at once. HTML is `no-store`.
 
@@ -212,11 +218,13 @@ cascade-delete everything. `tests/test_migrations.py` checks that data survives.
 ## Testing
 
 ```bash
-.venv/bin/pytest -q          # ~60 tests, a few seconds
+.venv/bin/pytest -q          # ~100 tests, a few seconds
 ```
 
 Tests run against a temporary SQLite file with the real app (`TestClient`), logging in as
 made-up colleagues (`tests/conftest.py`). One file per area: `test_auth`, `test_listings`,
-`test_board`, `test_account`, `test_admin`, `test_planning`, `test_pages`, `test_migrations`.
+`test_trades`, `test_board`, `test_account`, `test_admin`, `test_planning`, `test_pages`,
+`test_tidy` (housekeeping, preferences, rate limits), `test_backups`, `test_demo`,
+`test_migrations`, `test_schema_docs` and `test_styleguide`.
 CI runs lint (ruff), the tests, and `alembic check` (models and migrations agree) on every
 push and pull request.

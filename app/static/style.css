@@ -1,6 +1,8 @@
-/* Ruilingen stylesheet.
+/* Ruilingen stylesheet: the only place styling lives (no inline styles, no <style> blocks;
+   the CSP blocks them anyway). Every component is shown in docs/styleguide.html.
    Light by default, dark via [data-theme="dark"] or pink via [data-theme="roze"] on <html> (set by
-   the server from a cookie).
+   the server from a cookie). The theme selectors work on any element, so the style guide can show
+   the three themes side by side. Colours come from the tokens below, never hardcoded in a rule.
    Spacing scale 4 · 8 · 12 · 16 · 24 px; radius 12 (cards) · 8 (controls) · 999 (pills);
    type 11 · 13 · 15 · 17 · 20 px; system fonts only. One accent (teal) for actions and the
    current tab; amber means "waiting"; green means "done". */
@@ -13,13 +15,14 @@
   --accent:#0b6e7a; --accent-ink:#fff; --accent-soft:#e2f1f2; --accent-line:#b9dde0;
   --ok:#1f7a4d; --ok-bg:#e3f3ea; --warn:#8a5a00; --warn-bg:#fbf0d9; --bad:#a3352e; --bad-bg:#fbe7e5;
   --swap:#e8a33d; --swap-ink:#7a4c00; --swap-bg:#fff6e5;
-  --shadow:0 1px 2px rgba(16,24,40,.05);
+  --shadow:0 1px 2px rgba(16,24,40,.05); --shadow-sm:0 1px 2px rgba(0,0,0,.1);
+  --nav-muted:rgba(255,255,255,.75); --dot-ink:#1f2a37; --env-bg:#7a4c00; --env-ink:#fff;
   --f-body:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --r:12px; --r-sm:8px; --tabbar:64px;
   color-scheme:light;
 }
-:root[data-theme="dark"]{
+[data-theme="dark"]{
   --bg:#0f1419; --surface:#171d24; --surface-2:#1d242c; --surface-3:#262e38; --line:#2c3540;
   --ink:#e6e9ed; --ink-2:#c3c9d1; --muted:#8d97a3;
   --nav:#0a0e13; --nav-ink:#e6e9ed;
@@ -57,7 +60,7 @@ header.top .wrap{padding-bottom:0}
 .brand{margin-right:auto;color:inherit;text-decoration:none}
 .brand h1{font-size:20px}
 .who-am-i{display:flex;align-items:center;gap:4px;min-width:0}
-.who-am-i .name{font-size:13px;color:rgba(255,255,255,.75);text-decoration:none;white-space:nowrap;
+.who-am-i .name{font-size:13px;color:var(--nav-muted);text-decoration:none;white-space:nowrap;
   overflow:hidden;text-overflow:ellipsis;max-width:38vw;padding:8px 4px}
 .iconbtn,.bell{position:relative;display:flex;padding:8px;background:none;border:0;color:var(--nav-ink);border-radius:var(--r-sm)}
 .themeform{display:contents}
@@ -65,8 +68,8 @@ header.top .wrap{padding-bottom:0}
 [data-theme="dark"] .iconbtn .moon,[data-theme="roze"] .iconbtn .moon{display:none}
 [data-theme="dark"] .iconbtn .sun{display:block}
 [data-theme="roze"] .iconbtn .heart{display:block;fill:currentColor}
-.dot{position:absolute;top:2px;right:0;min-width:17px;height:17px;border-radius:9px;background:#e8a33d;
-  color:#1f2a37;font:600 11px/17px var(--f-body);text-align:center;padding:0 4px}
+.dot{position:absolute;top:2px;right:0;min-width:17px;height:17px;border-radius:9px;background:var(--swap);
+  color:var(--dot-ink);font:600 11px/17px var(--f-body);text-align:center;padding:0 4px}
 
 /* ---------------------------------------------------------------- tab bar
    Bottom of the screen on phones (thumb reach), under the header on wider screens. */
@@ -185,7 +188,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .field>label,.field>legend,.daypick legend{font-size:13px;font-weight:600;color:var(--ink-2);padding:0}
 .field>legend{margin-bottom:6px}
 .opt{margin-left:6px;font-weight:400;color:var(--muted)}
-select,input,textarea{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-sm);
+select,input,textarea{background:var(--surface);border:1px solid var(--input-line,var(--line));border-radius:var(--r-sm);
   padding:9px 11px;min-width:0;width:100%;min-height:42px}
 textarea{line-height:1.45;resize:vertical}
 .mono-area{font:13px/1.5 var(--f-mono)}
@@ -194,6 +197,7 @@ select:focus,input:focus,textarea:focus{border-color:var(--accent);outline:none;
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;max-width:100%;height:42px;text-align:left}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
 input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--accent)}
+input[type=radio]{accent-color:var(--accent)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 
 [hidden]{display:none!important}
@@ -212,7 +216,7 @@ input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--acce
 .seg label{flex:1;cursor:pointer}
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
 .seg span{display:block;text-align:center;border-radius:var(--r-sm);padding:8px 10px;font-weight:600;font-size:14px;color:var(--muted)}
-.seg input:checked+span{background:var(--surface);color:var(--accent);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+.seg input:checked+span{background:var(--surface);color:var(--accent);box-shadow:var(--shadow-sm)}
 .seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .form[data-kind="offer"] .only-wanted,.form[data-kind="wanted"] .only-offer{display:none}
 [data-source="own"] .only-typed,[data-source="typed"] .only-own{display:none}
@@ -272,7 +276,7 @@ input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--acce
 .notif-row .notif{padding-right:48px}
 .notif-x{position:absolute;top:2px;right:2px;width:44px;height:44px;background:none;border:0;
   color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
-.notif-x:hover{color:var(--text)}
+.notif-x:hover{color:var(--ink)}
 .newhere{position:relative;margin-top:12px;background:var(--accent-soft);
   border:1px solid var(--accent-line);border-radius:var(--r)}
 .newhere a{display:block;padding:12px 48px 12px 14px;color:inherit;text-decoration:none;font-size:14px}
@@ -284,6 +288,7 @@ form.wipe{margin-top:8px}
 /* ---------------------------------------------------------------- beheer */
 .sechead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
 .sechead h2{margin-bottom:0}
+.tight{margin-top:4px}
 .lead{font-size:14px;color:var(--ink-2)}
 .howto{margin:0;padding:10px 14px 10px 30px;border-radius:var(--r-sm);background:var(--accent-soft);
   color:var(--ink-2);font-size:13px;display:grid;gap:2px}
@@ -320,7 +325,6 @@ form.wipe{margin-top:8px}
 .members li{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
 .members li:last-child{border-bottom:0}
 .mhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.mlast{margin-left:auto}
 .placeholders summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .placeholders dl{margin:8px 0 0;display:grid;gap:4px;font-size:13px}
 .placeholders dl div{display:flex;gap:8px}
@@ -354,7 +358,7 @@ header.top{view-transition-name:header}
 /* ---------------------------------------------------------------- roze thema ("Zijde")
    Ivory white, almost no borders (soft shadows instead), extra round shapes, a floating tab bar.
    Colour only in buttons, small labels and the active tab. No green anywhere: "done" is rose. */
-:root[data-theme="roze"]{
+[data-theme="roze"]{
   --bg:#fffbfa; --surface:#fff; --surface-2:#fcf6f8; --surface-3:#f6e9ee; --line:#f1e2e8;
   --ink:#2a2326; --ink-2:#4a4045; --muted:#766a71;
   --nav:#fffbfa; --nav-ink:#2a2326;
@@ -362,31 +366,52 @@ header.top{view-transition-name:header}
   --ok:#8e3c5a; --ok-bg:#f9e4ec; --warn:#85561a; --warn-bg:#fbf1dc; --bad:#a3352e; --bad-bg:#fde4e1;
   --swap:#e8b04f; --swap-ink:#7a4c00; --swap-bg:#fff7e8;
   --shadow:0 6px 20px rgba(160,90,120,.12);
-  --r:20px; --r-sm:14px;
+  --r:20px; --r-sm:14px; --nav-muted:#4a4045; --input-line:#e6c9d3;
   color-scheme:light;
 }
-:root[data-theme="roze"] .who-am-i .name{color:var(--ink-2)}
-:root[data-theme="roze"] .shift,
-:root[data-theme="roze"] .shift[open],
-:root[data-theme="roze"] .shift.deal,
-:root[data-theme="roze"] .form,
-:root[data-theme="roze"] .notif,
-:root[data-theme="roze"] .filter,
-:root[data-theme="roze"] details.filter{border-color:transparent}
-:root[data-theme="roze"] .shift:target{border-color:var(--accent)}
-:root[data-theme="roze"] .notif{box-shadow:var(--shadow)}
-:root[data-theme="roze"] .label{background:var(--accent-soft);color:var(--tint-ink)}
-:root[data-theme="roze"] .rank{background:var(--accent-soft);color:var(--tint-ink);border-color:transparent}
-:root[data-theme="roze"] .btn.secondary{color:var(--tint-ink)}
+[data-theme="roze"] .shift,
+[data-theme="roze"] .shift[open],
+[data-theme="roze"] .shift.deal,
+[data-theme="roze"] .form,
+[data-theme="roze"] .notif,
+[data-theme="roze"] .filter,
+[data-theme="roze"] details.filter{border-color:transparent}
+[data-theme="roze"] .shift:target{border-color:var(--accent)}
+[data-theme="roze"] .notif{box-shadow:var(--shadow)}
+[data-theme="roze"] .label{background:var(--accent-soft);color:var(--tint-ink)}
+[data-theme="roze"] .rank{background:var(--accent-soft);color:var(--tint-ink);border-color:transparent}
+[data-theme="roze"] .btn.secondary{color:var(--tint-ink)}
 /* Bevestigen: white with a pink edge instead of green */
-:root[data-theme="roze"] .btn.ok{background:var(--surface);border-color:var(--accent);color:var(--tint-ink)}
-:root[data-theme="roze"] .btn.ok:hover{background:var(--accent-soft)}
-:where(:root[data-theme="roze"]) select,
-:where(:root[data-theme="roze"]) input,
-:where(:root[data-theme="roze"]) textarea{border-color:#e6c9d3}
-:root[data-theme="roze"] .tabbar{border-top-color:var(--line)}
-:root[data-theme="roze"] .tabbar a[aria-current="page"]{color:var(--tint-ink)}
-:root[data-theme="roze"]{accent-color:var(--accent)}
+[data-theme="roze"] .btn.ok{background:var(--surface);border-color:var(--accent);color:var(--tint-ink)}
+[data-theme="roze"] .btn.ok:hover{background:var(--accent-soft)}
+[data-theme="roze"] .tabbar{border-top-color:var(--line)}
+[data-theme="roze"] .tabbar a[aria-current="page"]{color:var(--tint-ink)}
+[data-theme="roze"]{accent-color:var(--accent)}
 
-.envbanner{background:#7a4c00;color:#fff;text-align:center;font-size:12px;font-weight:700;letter-spacing:.08em;
+.envbanner{background:var(--env-bg);color:var(--env-ink);text-align:center;font-size:12px;font-weight:700;letter-spacing:.08em;
   text-transform:uppercase;padding:4px 8px;padding-top:calc(4px + env(safe-area-inset-top,0px))}
+
+/* ---------------------------------------------------------------- style guide
+   Only used by docs/styleguide.html: lays the three themes out side by side. */
+body.sg{padding-bottom:0;background:var(--surface-2)}
+.sg header.top,.sg .tabbar{position:static;view-transition-name:none}
+.sg .tabbar{justify-content:flex-start;overflow-x:auto} .sg .tabbar a{padding:0 10px}
+.sg-intro{max-width:none;padding-top:20px;padding-bottom:20px}
+.sg-intro h1{font-size:24px;margin-bottom:8px}
+.sg-themes{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));align-items:start}
+.sg-theme{background:var(--bg);color:var(--ink);min-width:0;border-right:1px solid var(--line);padding-bottom:24px}
+.sg-name{padding:10px 16px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;
+  background:var(--surface-3);color:var(--ink-2)}
+.sg-title{margin:28px 0 10px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;font-weight:700;
+  text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.sg-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.sg-swatches{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.sg-swatch{display:grid;gap:4px;font:11px/1.3 var(--f-mono);color:var(--muted)}
+.sg-swatch i{display:block;height:36px;border-radius:var(--r-sm);border:1px solid var(--line)}
+.sg-swatch.bg i{background:var(--bg)} .sg-swatch.surface i{background:var(--surface)}
+.sg-swatch.surface-2 i{background:var(--surface-2)} .sg-swatch.line i{background:var(--line)}
+.sg-swatch.ink i{background:var(--ink)} .sg-swatch.muted i{background:var(--muted)}
+.sg-swatch.nav i{background:var(--nav)} .sg-swatch.accent i{background:var(--accent)}
+.sg-swatch.accent-soft i{background:var(--accent-soft)} .sg-swatch.ok i{background:var(--ok)}
+.sg-swatch.warn i{background:var(--warn)} .sg-swatch.bad i{background:var(--bad)}
+.sg-swatch.swap i{background:var(--swap)}
