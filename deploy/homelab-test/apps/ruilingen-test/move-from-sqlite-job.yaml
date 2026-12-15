@@ -3,7 +3,9 @@
 # the app scaled to 0 and the old volume detached (it's ReadWriteOnce), before the new app
 # version starts. It creates the schema, copies every table in one
 # transaction, compares the row counts and refuses if Postgres already has data. The SQLite file
-# is mounted read-only, so it stays the way back. Label ruilingen-db-client=true lets it reach the
+# is mounted read-only, so it stays the way back: the move reads a copy of it in /tmp (SQLite
+# can't open a WAL database on a read-only volume), so /tmp must fit the database plus its -wal
+# file. The old volume is 1Gi, so 2Gi always does. Label ruilingen-db-client=true lets it reach the
 # database (db-ingress NetworkPolicy); not app=ruilingen-test, or the Service would send visitors to it.
 apiVersion: batch/v1
 kind: Job
@@ -53,4 +55,5 @@ spec:
             claimName: ruilingen-test-data
             readOnly: true
         - name: tmp
-          emptyDir: {}
+          emptyDir:
+            sizeLimit: 2Gi  # the copy of the SQLite file; the old PVC is 1Gi

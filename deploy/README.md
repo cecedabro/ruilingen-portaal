@@ -156,7 +156,15 @@ names and pull its image.
    kubectl get volumeattachments | grep "$(kubectl -n ruilingen get pvc ruilingen-data -o jsonpath='{.spec.volumeName}')"
    ```
    The second command prints nothing once it's detached (Longhorn's UI shows "Detached").
-4. **Move the data.** Put the new image tag (the one Flux just set) in
+4. **Move the data.** The Job copies the SQLite file to its `/tmp` (2Gi) and reads the copy, so
+   check the file fits. Without starting anything on the volume, Longhorn says how much of it is
+   used (the database is at most that):
+   ```bash
+   PV=$(kubectl -n ruilingen get pvc ruilingen-data -o jsonpath='{.spec.volumeName}')
+   kubectl -n longhorn-system get volumes.longhorn.io "$PV" -o jsonpath='{.status.actualSize}{"\n"}'
+   ```
+   That's bytes; well under 2 GB (2,000,000,000) is fine, and it can't be more than the 1Gi
+   volume. Then put the new image tag (the one Flux just set) in
    [move-from-sqlite-job.yaml](homelab/apps/ruilingen/move-from-sqlite-job.yaml) (test:
    [the test copy's](homelab-test/apps/ruilingen-test/move-from-sqlite-job.yaml)) and run it:
    ```bash
@@ -165,7 +173,8 @@ names and pull its image.
    ```
    It creates the tables, copies everything in one transaction and ends with
    `klopt: elke tabel heeft evenveel rijen`, or with what's wrong (then nothing was copied; the
-   SQLite file is only read).
+   SQLite file is only read, also when the old app left changes in `ruilingen.db-wal`: those
+   are copied along and included).
 5. **Up.** Commit `replicas: 2` in homelab. Check: two pods `1/1 Running`, `/healthz`, log in,
    the board shows the shifts, a test reaction works. Post the "back" message.
 

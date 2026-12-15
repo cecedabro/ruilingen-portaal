@@ -4,7 +4,13 @@ Until December 2026 Ruilingen kept everything in one SQLite file. This copies th
 empty Postgres database that is already at the baseline migration, in one transaction: either
 everything arrives, or nothing does. It refuses a file at another schema version than the last
 SQLite one (migrations/sqlite-archive/) and a database that already has data. Afterwards it
-compares the row count of every table. The SQLite file is only read, so it stays the way back.
+compares the row count of every table.
+
+The SQLite file is never touched, so it stays the way back: it's copied (with its `-wal` file,
+if the app didn't shut down cleanly) to a temporary folder (`/tmp` in the Job) and read from
+there. Opening it in place doesn't work on a read-only volume: SQLite wants to create its
+`-shm`/journal files next to the database, even just to read, and "immutable" mode would
+silently skip whatever is still in the `-wal` file.
 
 SQLite stores times as naive UTC text, dates as text and booleans as 0/1; each value is turned
 into what the Postgres column expects. SQLite doesn't enforce text lengths or every constraint,
@@ -12,7 +18,11 @@ so a value Postgres refuses stops the whole copy with the database's error: fix 
 copy of the file and run it again.
 """
 
+import shutil
 import sqlite3
+import tempfile
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import UTC, date, datetime
 from pathlib import Path
 
@@ -29,10 +39,22 @@ class MoveError(Exception):
     """The move can't start (wrong file, wrong version, database not empty)."""
 
 
-def _open(db_file: Path) -> sqlite3.Connection:
+@contextmanager
+def _open(db_file: Path) -> Iterator[sqlite3.Connection]:
+    """A connection to a private copy of the file (see the module docstring)."""
     if not db_file.is_file():
         raise MoveError(f"{db_file} bestaat niet")
-    return sqlite3.connect(f"file:{db_file}?mode=ro", uri=True)  # read-only: never changed
+    with tempfile.TemporaryDirectory(prefix="sqlite-move-") as work:
+        private = Path(work) / db_file.name
+        shutil.copyfile(db_file, private)
+        wal = db_file.with_name(db_file.name + "-wal")
+        if wal.is_file():  # the last changes: SQLite applies them when it opens the copy
+            shutil.copyfile(wal, private.with_name(private.name + "-wal"))
+        src = sqlite3.connect(private)
+        try:
+            yield src
+        finally:
+            src.close()
 
 
 def _tables():
@@ -54,8 +76,7 @@ def _convert(column, value):
 
 def copy(db_file: Path, engine: Engine) -> dict[str, int]:
     """Copy every table; returns the number of rows per table."""
-    src = _open(db_file)
-    try:
+    with _open(db_file) as src:
         version = src.execute("select version_num from alembic_version").fetchone()
         if version is None or version[0] != LAST_SQLITE_REVISION:
             raise MoveError(
@@ -90,14 +111,11 @@ def copy(db_file: Path, engine: Engine) -> dict[str, int]:
                         )
                     )
         return counts
-    finally:
-        src.close()
 
 
 def verify(db_file: Path, engine: Engine) -> list[str]:
     """Tables whose row count differs between the file and the database (empty = all equal)."""
-    src = _open(db_file)
-    try:
+    with _open(db_file) as src:
         problems = []
         with engine.connect() as dst:
             for table in _tables():
@@ -106,5 +124,3 @@ def verify(db_file: Path, engine: Engine) -> list[str]:
                 if before != after:
                     problems.append(f"{table.name}: {before} in SQLite, {after} in Postgres")
         return problems
-    finally:
-        src.close()
