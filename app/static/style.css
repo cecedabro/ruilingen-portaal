@@ -112,7 +112,7 @@ header.top .wrap{padding-bottom:0}
 .line1,.line2{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .day{font-size:17px;font-weight:700;letter-spacing:-.01em;min-width:0}
 .time{margin-left:8px;font-size:14px;font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.labels{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;flex:none;max-width:50%}
+.labels{display:flex;flex-wrap:wrap;gap:4px 7px;justify-content:flex-end;flex:none;max-width:50%}
 .label{display:inline-block;background:var(--accent);color:var(--accent-ink);font-size:13px;font-weight:700;
   line-height:1;padding:5px 10px;border-radius:999px}
 .who{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0;font-size:14px;color:var(--ink-2)}
