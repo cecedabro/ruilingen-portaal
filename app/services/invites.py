@@ -137,7 +137,7 @@ def join(db: Session, code: str, name: str) -> User:
     """Create an account through an invite link. Only a (unique) name is asked."""
     link = usable_link(db, code)
     if link is None:
-        raise UserError("Deze link werkt niet meer. Vraag een nieuwe link in de groep.")
+        raise UserError("Deze link werkt niet meer. Vraag een nieuwe in de groepsapp.")
     user = User(name=check_name(db, name), is_admin=link.role == "admin")
     # Count the use with a conditional UPDATE, so a link with one use left can't let two
     # people in at the same moment.
@@ -149,7 +149,7 @@ def join(db: Session, code: str, name: str) -> User:
     ).rowcount
     if counted != 1:
         db.rollback()
-        raise UserError("Deze link is net vol geraakt. Vraag een nieuwe link.")
+        raise UserError("Deze link is net vol geraakt. Vraag een nieuwe in de groepsapp.")
     db.add(user)
     db.commit()
     return user

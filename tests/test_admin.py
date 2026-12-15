@@ -63,8 +63,8 @@ def test_admin_removes_someones_shift(people):
     _, a = admin_client()
     listing = post_offer(d_client)
     n_client.post(f"/listings/{listing.id}/react")
-    assert "Verwijderen (beheer)" in a.get("/aangeboden").text
-    assert "Verwijderen (beheer)" not in n_client.get("/aangeboden").text
+    assert "Weghalen (beheer)" in a.get("/aangeboden").text
+    assert "Weghalen (beheer)" not in n_client.get("/aangeboden").text
     a.post(f"/beheer/listings/{listing.id}/delete")
     with SessionLocal() as s:
         assert s.get(Listing, listing.id).status == ListingStatus.REMOVED

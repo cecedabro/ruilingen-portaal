@@ -6,7 +6,7 @@
   <h2>Nieuwe link: {{ new_link[0].label }}</h2>
   <div class="copyrow">
     <input id="newlink" value="{{ new_link[1] }}" readonly>
-    <button class="btn" type="button" data-copy="newlink" hidden>Kopieer</button>
+    <button class="btn" type="button" data-copy="newlink" hidden>Kopiëren</button>
   </div>
   <p class="meta">{% if new_link[0].role == "admin" %}Wie deze link opent wordt <b>beheerder</b>. Eén keer bruikbaar, 24 uur geldig: stuur hem alleen naar die persoon.{% else %}{{ "Onbeperkt" if new_link[0].max_uses is none else new_link[0].max_uses ~ "×" }} te gebruiken, {{ "geen einddatum" if not new_link[0].expires_at else "geldig tot " ~ stamp(new_link[0].expires_at) }}.{% endif %}</p>
 </div>
@@ -16,7 +16,7 @@
   <h2>Inloglink voor {{ user_link[0].name }}</h2>
   <div class="copyrow">
     <input id="userlink" value="{{ user_link[1] }}" readonly>
-    <button class="btn" type="button" data-copy="userlink" hidden>Kopieer</button>
+    <button class="btn" type="button" data-copy="userlink" hidden>Kopiëren</button>
   </div>
   <p class="meta">Voor een nieuwe of kwijtgeraakte telefoon. Eén keer bruikbaar, 24 uur geldig. Stuur hem alleen naar {{ user_link[0].name }} zelf.</p>
 </div>
@@ -25,7 +25,7 @@
 {% if demo_count %}
 <section class="form">
   <h2>Demo-data</h2>
-  <p class="meta">Er staan {{ demo_count }} verzonnen collega's met diensten op de site, om te laten zien hoe het werkt. Haal ze weg voordat de echte pilot begint.</p>
+  <p class="meta">Er staan {{ demo_count }} verzonnen collega's met diensten op de site, om te laten zien hoe het werkt. Verwijder ze voordat de echte proef begint.</p>
   <form method="post" action="/beheer/demo/remove" data-confirm="Alle demo-collega's en hun diensten verwijderen?">
     <button class="btn danger" type="submit">Demo-data verwijderen</button>
   </form>
@@ -36,7 +36,7 @@
   <h2>Groepslink</h2>
   <div class="copyrow">
     <input id="mainlink" value="{{ main_url }}" readonly>
-    <button class="btn" type="button" data-copy="mainlink" hidden>Kopieer</button>
+    <button class="btn" type="button" data-copy="mainlink" hidden>Kopiëren</button>
   </div>
   <p class="meta">Voor de beschrijving van de groepsapp. Altijd geldig, {{ main.uses }} {{ "persoon" if main.uses == 1 else "mensen" }} via deze link.</p>
   <form method="post" action="/beheer/links/main" data-confirm="Nieuwe groepslink maken? De huidige stopt meteen met werken.">
@@ -59,7 +59,7 @@
       <input id="ld" name="valid_days" type="number" min="1" max="366" inputmode="numeric"></div>
   </div>
   <p class="meta only-admin">Een beheerderslink werkt één keer en 24 uur.</p>
-  <div><button class="btn primary" type="submit">Maak link</button></div>
+  <div><button class="btn primary" type="submit">Link maken</button></div>
 </form>
 
 {% if links %}
@@ -83,7 +83,7 @@
       <td class="meta">{{ stamp(l.expires_at) if l.expires_at else "–" }}</td>
       <td>{% if l.status == "actief" %}<div class="actions">
         <input id="lk{{ l.id }}" value="{{ url }}" readonly hidden>
-        <button class="linkish" type="button" data-copy="lk{{ l.id }}" hidden>Kopieer</button>
+        <button class="linkish" type="button" data-copy="lk{{ l.id }}" hidden>Kopiëren</button>
         <form class="inline" method="post" action="/beheer/links/{{ l.id }}/revoke"><button class="linkish" type="submit">Intrekken</button></form>
       </div>{% endif %}</td>
     </tr>
@@ -103,9 +103,9 @@
         <b>{{ u.name }}</b>{% if u.is_admin %}<span class="pill ok">beheerder</span>{% endif %}{% if u.id == user.id %}<span class="meta">jij</span>{% endif %}
       </div>
       <div class="actions">
-        <form class="inline" method="post" action="/beheer/users/{{ u.id }}/admin"{% if u.id == user.id and u.is_admin %} data-confirm="Jezelf geen beheerder meer maken?"{% endif %}><button class="linkish" type="submit">{{ "Geen beheerder" if u.is_admin else "Maak beheerder" }}</button></form>
+        <form class="inline" method="post" action="/beheer/users/{{ u.id }}/admin"{% if u.id == user.id and u.is_admin %} data-confirm="Jezelf geen beheerder meer maken?"{% endif %}><button class="linkish" type="submit">{{ "Geen beheerder meer" if u.is_admin else "Beheerder maken" }}</button></form>
         <form class="inline" method="post" action="/beheer/users/{{ u.id }}/link"><button class="linkish" type="submit">Inloglink</button></form>
-        {% if u.id != user.id %}<form class="inline" method="post" action="/beheer/users/{{ u.id }}/delete" data-confirm="{{ u.name }} verwijderen? Account, diensten en reacties zijn dan weg."><button class="linkish danger" type="submit">Verwijder</button></form>{% endif %}
+        {% if u.id != user.id %}<form class="inline" method="post" action="/beheer/users/{{ u.id }}/delete" data-confirm="{{ u.name }} verwijderen? Account, diensten en reacties zijn dan weg."><button class="linkish danger" type="submit">Verwijderen</button></form>{% endif %}
       </div>
     </li>
     {% endfor %}
@@ -114,7 +114,7 @@
 
 <form class="form" method="post" action="/beheer/mail" id="mail">
   <h2>Mail naar planning</h2>
-  <p class="meta">Deze tekst staat klaar als een ruil rond is; een van de twee verstuurt hem vanuit de eigen mail.</p>
+  <p class="meta">Deze mail staat klaar als een ruil rond is. Een van de twee verstuurt hem vanuit de eigen mail.</p>
   <div class="field"><label for="ms">Onderwerp</label>
     <input id="ms" name="subject" maxlength="200" value="{{ mail_subject }}"></div>
   <div class="field"><label for="mb">Tekst</label>
@@ -135,7 +135,7 @@
 </form>
 
 {% macro chip(name, value) -%}
-<span class="chip"><input name="{{ name }}" value="{{ value }}" maxlength="60" size="{{ [value | length + 1, 4] | max }}" aria-label="Werkplek"><button type="button" class="chip-x" aria-label="{{ value }} verwijderen" hidden>×</button></span>
+<span class="chip"><input name="{{ name }}" value="{{ value }}" maxlength="60" size="{{ [value | length + 1, 4] | max }}" aria-label="Werkplek"><button type="button" class="chip-x" aria-label="{{ value }} weghalen" hidden>×</button></span>
 {%- endmacro %}
 
 {% macro zaal(key, name, places) -%}

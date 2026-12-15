@@ -35,7 +35,7 @@ def test_trade_offer_shows_label_and_wish(people):
     )
     page = s.get("/aangeboden").text
     assert ">ruil<" in page and "Ruil voorstellen" in page
-    assert "Daan zoekt terug:" in page and "H, HG" in page
+    assert "Daan wil terug:" in page and "H, HG" in page
     assert "Overnemen" not in page  # a swap-only offer can't just be taken
     with SessionLocal() as db:
         assert db.scalars(select(Listing)).one().mode == Mode.TRADE
@@ -209,7 +209,7 @@ def test_wanted_reply_only_offers_shifts_of_the_same_day(people):
         data={"offer_listing_id": str(other_day.id)},
         follow_redirects=True,
     )
-    assert "voor één dag" in r.text and reactions(wanted.id) == []
+    assert "dezelfde dag" in r.text and reactions(wanted.id) == []
 
     # a swap offer, on the other hand, can be answered with a shift of any day
     target = post_offer(people["daan"][1], mode="trade", day=DAY + timedelta(days=2))
