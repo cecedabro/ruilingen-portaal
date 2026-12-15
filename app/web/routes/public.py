@@ -8,6 +8,8 @@ from app.db import get_db
 from app.models import User
 from app.web.responses import (
     BACKGROUND_COLOR,
+    DEFAULT_ICON,
+    ICON_CHOICES,
     THEME_COLORS,
     app_title,
     next_theme,
@@ -29,18 +31,21 @@ def healthz(db: Session = Depends(get_db)):
 
 
 @router.get("/manifest.webmanifest", include_in_schema=False)
-def manifest():
+def manifest(icon: str = ""):
     """What makes "add to home screen" an app: its own window, name and icon. Public (the
     browser fetches it without cookies) and dynamic, because the test copy has its own name and
     amber icons, so both can sit side by side on a phone. There is deliberately no service
-    worker: every release must reach everyone at once (docs/architecture.md, Frontend)."""
+    worker: every release must reach everyone at once (docs/architecture.md, Frontend).
+    The chosen icon colour is in the URL (?icon=rood), because there are no cookies here; an
+    unknown value means teal."""
     settings = get_settings()
     title = app_title(settings)
+    icon = icon if icon in ICON_CHOICES else DEFAULT_ICON
     icons = [
-        {"src": pwa_icon(settings, "icon-192"), "sizes": "192x192", "type": "image/png"},
-        {"src": pwa_icon(settings, "icon-512"), "sizes": "512x512", "type": "image/png"},
+        {"src": pwa_icon(settings, "icon-192", icon), "sizes": "192x192", "type": "image/png"},
+        {"src": pwa_icon(settings, "icon-512", icon), "sizes": "512x512", "type": "image/png"},
         {
-            "src": pwa_icon(settings, "icon-maskable-512"),
+            "src": pwa_icon(settings, "icon-maskable-512", icon),
             "sizes": "512x512",
             "type": "image/png",
             "purpose": "maskable",
