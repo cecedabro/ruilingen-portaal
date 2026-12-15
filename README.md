@@ -9,6 +9,8 @@ minutes, with made-up colleagues and shifts. Nothing you do there touches the re
 - **[Run it on your computer](CONTRIBUTING.md#run-it-on-your-computer)**
 - **[How to get a change in](CONTRIBUTING.md#making-a-change-step-by-step)**: work on a branch,
   open a pull request into `dev`; the owner tries it on a test copy and releases it.
+- **[The test copy](CONTRIBUTING.md#the-test-copy-testruilingenapp)**: test.ruilingen.app runs
+  the newest `dev` with made-up data; ask the owner for access.
 
 ## What it does
 

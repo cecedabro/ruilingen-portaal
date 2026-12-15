@@ -151,7 +151,8 @@ flowchart LR
 
 1. **Your branch → `dev`:** you open a pull request. CI runs the tests and the owner reviews it.
    When it's merged, the test copy (test.ruilingen.app) updates by itself within a few minutes.
-   The test copy is only open to the owner, so try your change locally first (see above).
+   An open pull request is *not* on the test copy yet, so try your change locally first (see
+   above). [The test copy](#the-test-copy-testruilingenapp) below explains how to get in.
 2. **`dev` → `main` → live:** when `dev` has been on the test copy for a while and looks good,
    the owner releases it: a "Release x.y.z" pull request from `dev` into `main`, then a version
    tag. Only the tag changes the live app. The steps are in
@@ -159,6 +160,40 @@ flowchart LR
 
 So a merged pull request is not live yet. That's on purpose: the live app is used during real
 shifts, and every release is tried on the test copy first.
+
+### The test copy (test.ruilingen.app)
+
+A second Ruilingen with made-up colleagues and shifts. A "Testomgeving" banner and an amber
+tab icon tell it apart from the real app. Nothing you do there reaches real people:
+it sends no mail and has its own database.
+
+**What's on it:** always the newest `dev`. Every merged pull request shows up there by itself,
+about 2–5 minutes after the merge (CI builds an image, then the homelab picks it up). Open
+pull requests are not on it.
+
+| You want to… | Where |
+|---|---|
+| try your own unfinished change | your computer (`http://localhost:8000`) |
+| see a merged change running on a real server, on your phone | test.ruilingen.app |
+| see what colleagues use | ruilingen.app (only released versions) |
+
+**Getting in** takes two steps, both arranged by the owner:
+
+1. **Past the gate.** The whole site sits behind Cloudflare Access, so strangers can't even
+   see it. Ask the owner to add your email address to the test copy's allow list. Then open
+   https://test.ruilingen.app, enter that address, and type in the one-time code Cloudflare
+   mails you. You stay signed in on that device for a while.
+2. **Into the app.** Past the gate you see the normal Ruilingen login page. Ask the owner for
+   a join link (to be a colleague) or a login link for a beheerder account (to try Beheer).
+   The owner makes them in the test copy's Beheer page or with `kubectl -n ruilingen-test exec
+   deploy/ruilingen-test -- python -m app.cli join-link` (or `admin-link "Naam"`).
+
+**Good to know**
+- Data on the test copy is thrown away whenever the owner wants a fresh start. Don't keep
+  anything there you'd miss.
+- Use made-up names on the test copy too: it's on the internet, even if behind a gate.
+- Something broken on test after a merge? Say so on the pull request, or open a new one with
+  the fix. The live app isn't affected until the next release.
 
 ## Making a change, step by step
 
@@ -169,6 +204,8 @@ shifts, and every release is tried on the test copy first.
   `main` directly; those only take reviewed pull requests.
 - **Anyone else:** click **Fork** on GitHub and push your branches to your fork. Pull requests
   work the same way. CI on a first pull request from a fork waits for the owner's approval.
+- **The test copy:** optional; see [The test copy](#the-test-copy-testruilingenapp) for how to
+  get in.
 
 ### Every change
 

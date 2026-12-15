@@ -6,7 +6,7 @@ secrets, and no mail. A banner on every page says "Testomgeving" (`ENVIRONMENT_L
 
 |  | production | test |
 |---|---|---|
-| URL | ruilingen.app | test.ruilingen.app (Cloudflare Access: only the owner) |
+| URL | ruilingen.app | test.ruilingen.app (Cloudflare Access: allow list of emails) |
 | Image | release tags `X.Y.Z` on `main` | every push to `dev` (`dev-<timestamp>-<sha>`) |
 | Namespace / Secret | `ruilingen` / `ruilingen-app` | `ruilingen-test` / `ruilingen-test-app` |
 | OpenBao | `ruilingen/app` | `ruilingen/test` (own `SESSION_SECRET`) |
@@ -45,10 +45,21 @@ The Homelab session set this up in `cecedabro/homelab`; three things there diffe
    `apps/ruilingen-test/deployment.yaml`. Move the Longhorn volume out of the `default` group
    (see above).
 3. Cloudflare tunnel: public hostname `test.ruilingen.app` → `http://ruilingen-test.ruilingen-test.svc:80`.
-4. Cloudflare Access: an application for `test.ruilingen.app`, policy "allow: the owner's email"
-   (the `/healthz` path may stay open for a status check).
+4. Cloudflare Access: an application for `test.ruilingen.app`, policy "allow: these emails"
+   (starts with the owner's; the `/healthz` path may stay open for a status check).
 5. First start: `kubectl -n ruilingen-test exec deploy/ruilingen-test -- python -m app.cli admin-link "Test Beheerder"`
    and `... demo-seed`.
+
+## Giving a contributor access
+1. **Cloudflare:** Zero Trust → Access → Applications → the `test.ruilingen.app` application →
+   its Allow policy → add their email address under *Include → Emails*. They sign in at the site
+   with a one-time code sent to that address. Remove the address again when they stop helping.
+2. **The app:** send them a join link (colleague) or a login link for a beheerder account, from
+   Beheer on the test copy or with
+   `kubectl -n ruilingen-test exec deploy/ruilingen-test -- python -m app.cli join-link`
+   / `... admin-link "Naam"`.
+Never add an address to the production application for this: the test copy is the only place
+contributors need.
 
 ## Using it
 Merge a pull request into `dev`, wait ~5 minutes, try it on test. When it's good, release it:
