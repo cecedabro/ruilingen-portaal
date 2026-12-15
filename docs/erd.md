@@ -11,6 +11,12 @@ erDiagram
         VARCHAR key PK
         TEXT value
     }
+    login_failures {
+        INTEGER id PK
+        VARCHAR bucket
+        VARCHAR ip
+        TIMESTAMPTZ at
+    }
     users {
         INTEGER id PK
         VARCHAR email "nullable"
@@ -19,7 +25,7 @@ erDiagram
         BOOLEAN is_active
         BOOLEAN email_notifications
         INTEGER session_epoch
-        DATETIME created_at
+        TIMESTAMPTZ created_at
         INTEGER keep_deals_days "nullable"
         INTEGER keep_read_days "nullable"
         VARCHAR start_page
@@ -33,10 +39,10 @@ erDiagram
         BOOLEAN is_main
         INTEGER max_uses "nullable"
         INTEGER uses
-        DATETIME expires_at "nullable"
-        DATETIME revoked_at "nullable"
+        TIMESTAMPTZ expires_at "nullable"
+        TIMESTAMPTZ revoked_at "nullable"
         INTEGER created_by_id FK "nullable"
-        DATETIME created_at
+        TIMESTAMPTZ created_at
     }
     listings {
         INTEGER id PK
@@ -56,9 +62,9 @@ erDiagram
         DATE want_to "nullable"
         VARCHAR want_types "nullable"
         VARCHAR status
-        DATETIME created_at
-        DATETIME closed_at "nullable"
-        DATETIME mail_sent_at "nullable"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ closed_at "nullable"
+        TIMESTAMPTZ mail_sent_at "nullable"
         INTEGER mail_sent_by_id FK "nullable"
     }
     login_tokens {
@@ -66,17 +72,17 @@ erDiagram
         INTEGER user_id FK
         VARCHAR token_hash
         VARCHAR email "nullable"
-        DATETIME created_at
-        DATETIME expires_at
-        DATETIME used_at "nullable"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ expires_at
+        TIMESTAMPTZ used_at "nullable"
     }
     notifications {
         INTEGER id PK
         INTEGER user_id FK
         TEXT text
         VARCHAR link
-        DATETIME created_at
-        DATETIME read_at "nullable"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ read_at "nullable"
         DATE about_date "nullable"
     }
     hidden_deals {
@@ -96,8 +102,8 @@ erDiagram
         VARCHAR offer_hall "nullable"
         VARCHAR offer_workplace "nullable"
         VARCHAR offer_type "nullable"
-        DATETIME created_at
-        DATETIME decided_at "nullable"
+        TIMESTAMPTZ created_at
+        TIMESTAMPTZ decided_at "nullable"
     }
     users |o--o{ invite_links : "created_by_id"
     users ||--o{ listings : "user_id"

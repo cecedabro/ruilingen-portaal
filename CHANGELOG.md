@@ -5,14 +5,36 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 "none", because they decide whether a deploy or rollback needs manual work:
 
 - **Schema change**: migrations run at start and only go forward. If yes, a rollback also needs
-  a database restore (Longhorn backup from before the release).
+  a database restore (the dump taken before the release, docs/runbook.md).
 - **New secret keys**: must be in OpenBao `ruilingen/app` *before* the release, or the pod won't start.
 - **Manifest changes**: must be made in the homelab repo (`apps/ruilingen/`) as well.
 
 ## Unreleased
-- Schema change: none
-- New secret keys: none
-- Manifest changes: none
+- Schema change: **yes, the database moves from SQLite to Postgres.** The data is copied once
+  with `migrate-from-sqlite` (deploy/README.md, "Switching to Postgres"). Rollback: the previous
+  image on the untouched SQLite volume, the same day; anything entered on Postgres is lost.
+- New secret keys: **yes.** OpenBao `secret/ruilingen/db` (`POSTGRES_DB`, `POSTGRES_USER`,
+  `POSTGRES_PASSWORD`, hex) must exist before the release; `DATABASE_URL` in `ruilingen-app` is
+  built from it by the ExternalSecret. Test: `secret/ruilingen/test-db`.
+- Manifest changes: **yes.** New `ruilingen-db` StatefulSet + Service + ExternalSecret and a
+  database NetworkPolicy; the app's ExternalSecret builds `DATABASE_URL`; the Deployment goes to
+  2 replicas with RollingUpdate and a PodDisruptionBudget, without `/data`; a one-off
+  `move-from-sqlite-job.yaml`. Reference copies in `deploy/homelab/` and `deploy/homelab-test/`.
+- **Postgres and two app pods:** Ruilingen now stores its data in Postgres 16 instead of a SQLite
+  file, and runs as two pods that are replaced one at a time, so a release no longer takes the
+  app down for a moment. For colleagues nothing changes. Under the hood:
+  - every change runs SERIALIZABLE and is run again when Postgres cancels it for overlapping
+    with another one (`run_write`), the same guarantee `BEGIN IMMEDIATE` gave on SQLite;
+  - joining with a name someone takes at the same moment, renaming yourself and making someone
+    beheerder go through `run_write`; names are unique in the database too (ignoring capitals);
+    a login link tapped on two devices at once logs in only once;
+  - migrations and the cleanup loop take a Postgres advisory lock, so only one pod does them;
+  - failed login/join attempts are counted in a table (`login_failures`), shared by both pods;
+  - the app's own hourly SQLite copies are gone: Homelab's hourly `pg_dump` and the nightly
+    Longhorn backup replace them (restore: docs/runbook.md);
+  - the SQLite migrations moved to `migrations/sqlite-archive/`; one Postgres baseline replaces them.
+- **Docker Compose:** `docker compose up -d db` gives developers the same Postgres locally (the
+  tests use its `ruilingen_test` database); `docker compose up --build` runs the whole app.
 - **Plaatsen:** required fields have a red star. Above the button a line says live what's still
   missing ("Nog nodig: datum, begintijd"), and the button is greyed out until it's complete.
   Tapping it early jumps to the first missing field and turns the line red. Without JavaScript
@@ -39,8 +61,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   Job for the test namespace and how to run it locally, through Cloudflare or in the cluster.
 - **Race fixed:** a reaction sent in the same instant that the owner confirmed someone else
   could stay "wacht op …" forever on a shift that was already given away (and the owner got a
-  notification for it). Every change now takes SQLite's write lock before it checks anything
-  (`BEGIN IMMEDIATE` in `run_write`), so checks and writes can't interleave.
+  notification for it). A change's checks and writes now always see the same data (SERIALIZABLE
+  in `run_write`, see "Postgres and two app pods" above), so they can't interleave.
 
 ## 0.16.0 (2026-12-15)
 - **Test copy:** optional `ENVIRONMENT_LABEL` setting shows a banner on every page (empty = none).

@@ -1,7 +1,7 @@
 # Database
 
-One SQLite file: `/data/ruilingen.db` in the cluster (Longhorn volume, backed up nightly),
-`./ruilingen.db` locally. Tables are defined in [`app/models.py`](../app/models.py) and
+One Postgres 16 database: the `ruilingen-db` pod in the cluster (Longhorn volume; backups in
+[runbook.md](runbook.md)), `docker compose up -d db` locally. Tables are defined in [`app/models.py`](../app/models.py) and
 changed only through Alembic migrations (see [architecture.md](architecture.md#data-changes-and-migrations)).
 
 **At a glance:** the diagram is in [erd.md](erd.md) and the complete SQL in
@@ -10,7 +10,7 @@ and a test fails when they're out of date, so they always match the code. This p
 what each table and column is for.
 
 Conventions:
-- Timestamps are stored as UTC (`UTCDateTime`) and shown in Europe/Amsterdam.
+- Timestamps are `timestamptz` in UTC (`UTCDateTime`) and shown in Europe/Amsterdam.
 - Shift times are `"HH:MM"` strings; an end before the start means past midnight.
 - Statuses are short strings. The allowed values are the `StrEnum`s in `models.py`.
 - Deleting a user cascades (`ON DELETE CASCADE`) to everything they own.
@@ -34,7 +34,7 @@ erDiagram
     }
 ```
 
-`app_settings` is key/value with no relations.
+`app_settings` is key/value with no relations; so is `login_failures` (below).
 
 Full column-level diagram: [erd.md](erd.md).
 
@@ -43,7 +43,7 @@ Full column-level diagram: [erd.md](erd.md).
 | Column | Notes |
 |---|---|
 | `id` | |
-| `name` | shown to everyone; unique (case-insensitive, checked in `services/members.py`) |
+| `name` | shown to everyone; unique ignoring capitals (index `uq_users_name_lower` on `lower(name)`; `services/members.py` gives the friendly message) |
 | `email` | optional, only for notification mails; set after verification; unique |
 | `email_notifications` | mails on/off (only matters with an email) |
 | `is_admin` | can use Beheer |
@@ -88,7 +88,7 @@ Full column-level diagram: [erd.md](erd.md).
 | `decided_at` | when the status left `pending` |
 
 Index `uq_reaction_pending`: unique `(listing_id, user_id)` **where** `status = 'pending'`:
-one open reaction per person per listing, enforced by SQLite itself.
+one open reaction per person per listing, enforced by the database itself.
 
 Listing status:
 
@@ -147,6 +147,13 @@ logging in.
 | `expires_at`, `revoked_at` | empty = never expires / still active |
 | `created_by_id`, `created_at` | |
 
+### `login_failures`: guessing attempts
+
+One row per failed invite-code or login-link attempt: `bucket` (`join` or `login`), `ip` (the
+real client IP) and `at`. Ten in ten minutes from one address and `services/ratelimit.py` says
+"Te veel pogingen". In a table rather than in memory, so both app pods count the same attempts;
+housekeeping deletes rows older than ten minutes.
+
 ### `app_settings`: runtime settings
 
 Key/value rows that admins change on Beheer, so employer-specific text stays out of this
@@ -171,15 +178,19 @@ whose end is before its start runs past midnight (max 12 hours). That's a filter
 - removed listings closed more than `RETENTION_DAYS` ago;
 - notifications older than `RETENTION_DAYS`, about a shift day that's over, or read longer
   ago than the user's `keep_read_days` (opening `/meldingen` applies the same rules at once);
-- login tokens that expired more than a day ago.
+- login tokens that expired more than a day ago;
+- guessing attempts (`login_failures`) older than ten minutes.
+
+Both app pods run the cleanup loop; a Postgres advisory lock makes sure only one of them works
+at a time (the other skips that round).
 
 ## Looking at the live data
 
-The image has no `sqlite3` CLI. A read-only peek:
+`psql` in the database pod (read-only by habit: these are real colleagues):
 
 ```bash
-kubectl -n ruilingen exec deploy/ruilingen -- python -c \
-  "import sqlite3; d=sqlite3.connect('/data/ruilingen.db'); print(d.execute('select count(*) from users').fetchone())"
+kubectl -n ruilingen exec -it ruilingen-db-0 -- sh -c 'psql -U "$POSTGRES_USER" "$POSTGRES_DB"'
+# then e.g.  select count(*) from users;
 ```
 
-For real changes, scale the deployment to 0, copy the file off the volume, and work on the copy.
+For real changes, make a dump first ([runbook.md](runbook.md), "Before something risky").

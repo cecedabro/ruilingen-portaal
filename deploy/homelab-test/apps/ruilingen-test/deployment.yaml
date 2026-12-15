@@ -10,9 +10,15 @@ metadata:
   labels:
     app: ruilingen-test
 spec:
-  replicas: 1
+  # Two pods, replaced one at a time: no downtime on a deploy or a node drain. Each runs
+  # `alembic upgrade head` at start (an advisory lock lets one migrate at a time), so every
+  # migration must also work for the release that is still running (docs/architecture.md).
+  replicas: 2
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app: ruilingen-test
@@ -38,8 +44,6 @@ spec:
           env:
             - name: BASE_URL
               value: https://test.ruilingen.app
-            - name: DATABASE_URL
-              value: sqlite:////data/ruilingen.db
             # Shown as a banner on every page, so nobody mistakes this for the real thing.
             - name: ENVIRONMENT_LABEL
               value: "Testomgeving: geen echte data"
@@ -48,10 +52,8 @@ spec:
               value: none
           envFrom:
             - secretRef:
-                name: ruilingen-test-app
+                name: ruilingen-test-app  # SESSION_SECRET, PLANNING_EMAIL, DATABASE_URL
           volumeMounts:
-            - name: data
-              mountPath: /data
             - name: tmp
               mountPath: /tmp
           readinessProbe:
@@ -78,9 +80,6 @@ spec:
             limits:
               memory: 256Mi
       volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: ruilingen-test-data
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
@@ -99,3 +98,15 @@ spec:
     - name: http
       port: 80
       targetPort: http
+---
+# During node maintenance (kubectl drain) at least one pod keeps serving.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ruilingen-test
+  namespace: ruilingen-test
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: ruilingen-test

@@ -1,0 +1,49 @@
+# Ruilingen locally, with the same Postgres version as production. Made-up data only.
+#
+#   docker compose up -d db     just the database, for running the app and tests from .venv
+#                               (CONTRIBUTING.md); the tests use its `ruilingen_test` database
+#   docker compose up --build   the database and the app at http://localhost:8000
+#   docker compose down -v      stop and throw the data away
+#
+# Join link for the app in compose: docker compose exec app python -m app.cli join-link
+# Ports taken? DB_PORT=5433 (then also in .env's DATABASE_URL) and/or APP_PORT=8001 in front of
+# the command.
+
+services:
+  db:
+    image: postgres:16.15
+    environment:
+      POSTGRES_DB: ruilingen
+      POSTGRES_USER: ruilingen
+      POSTGRES_PASSWORD: ruilingen # local only; production's comes from OpenBao
+    ports:
+      - "127.0.0.1:${DB_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./deploy/compose/create-test-database.sql:/docker-entrypoint-initdb.d/create-test-database.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ruilingen -d ruilingen"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      BASE_URL: http://localhost:${APP_PORT:-8000}
+      DATABASE_URL: postgresql+psycopg://ruilingen:ruilingen@db:5432/ruilingen
+      DEV_MODE: "true" # shows login links on screen instead of mailing them
+      MAIL_BACKEND: console
+      PLANNING_EMAIL: planning@voorbeeld.nl
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    # Like production: nothing on disk except /tmp.
+    read_only: true
+    tmpfs:
+      - /tmp
+
+volumes:
+  db-data:

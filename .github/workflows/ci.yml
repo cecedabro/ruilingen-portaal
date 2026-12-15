@@ -20,6 +20,21 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    # The same Postgres as production. The tests use ruilingen_test (created below); the
+    # migration check uses the empty ruilingen database.
+    services:
+      postgres:
+        image: postgres:16.15
+        env:
+          POSTGRES_DB: ruilingen
+          POSTGRES_USER: ruilingen
+          POSTGRES_PASSWORD: ruilingen
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ruilingen -d ruilingen"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      PGPASSWORD: ruilingen
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -39,11 +54,15 @@ jobs:
             exit 1
           }
       - run: ruff check . && ruff format --check .
+      - name: Test database (docker-compose.yml makes the same one locally)
+        run: psql -h localhost -U ruilingen -d ruilingen -f deploy/compose/create-test-database.sql
       - run: pytest -q
       - name: Migrations match the models
+        env:
+          DATABASE_URL: postgresql+psycopg://ruilingen:ruilingen@localhost:5432/ruilingen
         run: |
-          DATABASE_URL=sqlite:///./ci.db alembic upgrade head
-          DATABASE_URL=sqlite:///./ci.db alembic check
+          alembic upgrade head
+          alembic check
 
   image:
     needs: test

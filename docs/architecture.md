@@ -6,8 +6,8 @@ themselves see [database.md](database.md); for running it in the cluster see
 
 ## The short version
 
-One Python process (FastAPI + uvicorn) renders HTML pages on the server (Jinja2 templates)
-and stores everything in one SQLite file. There is no separate frontend app, no JavaScript
+Two identical app pods (FastAPI + uvicorn, one process each) render HTML pages on the server
+(Jinja2 templates) and store everything in one Postgres database. There is no separate frontend app, no JavaScript
 framework and no API: the browser gets plain HTML, plain forms POST back, and a small
 `app.js` makes navigation feel instant.
 
@@ -15,12 +15,12 @@ framework and no API: the browser gets plain HTML, plain forms POST back, and a 
 flowchart TD
     P([phone]) -->|HTTPS| CF[Cloudflare]
     CF -->|tunnel| CD[cloudflared]
-    CD -->|HTTP| U["uvicorn (1 process)<br/>app/main.py"]
+    CD -->|HTTP| U["uvicorn: 2 pods, 1 process each<br/>app/main.py"]
     U --> M["Middleware<br/>SessionMiddleware: signed cookie, who you are<br/>guard: CSRF check, security + cache headers<br/>GZip"]
     M --> R["app/web/routes/*<br/>thin: read the form, call a service, render or redirect"]
     R --> S["app/services/*<br/>all business rules (no HTTP), raise UserError"]
     S --> D["app/models.py<br/>SQLAlchemy tables"]
-    D --> DB[("SQLite file<br/>/data/ruilingen.db on a Longhorn volume")]
+    D --> DB[("Postgres 16<br/>ruilingen-db pod, Longhorn volume")]
 ```
 
 ## Code map
@@ -29,24 +29,24 @@ flowchart TD
 app/
   main.py            builds the app: middleware, error pages, routers, cleanup loop
   config.py          Settings from environment variables (+ .env locally)
-  db.py              SQLite engine (WAL, busy_timeout), Session per request
+  db.py              Postgres engine, Session per request, advisory lock ids
   models.py          the tables (docs/database.md)
   shifts.py          pure domain helpers: shift types, ShiftInfo, Dutch dates
   mail.py            optional SMTP sending (notifications only)
-  cli.py             server-shell commands: admin-link, join-link, set-list, backup(s)
+  cli.py             server-shell commands: admin-link, join-link, set-list, migrate-from-sqlite
   services/          business rules, one module per area
     board.py           what the boards show: ordering, posting rank, filters (incl. "vanaf" time), day picker
     listings.py        post / react / confirm / withdraw / remove (+ undo); Deal (a completed swap)
     invites.py         invite links: the group-chat link, extra links, admin links
     logins.py          one-time login links, email verification
-    ratelimit.py       slows down guessing of invite codes and login tokens
+    ratelimit.py       slows down guessing of invite codes and login tokens (login_failures)
     members.py         names, admin role, deleting members
     appdata.py         runtime settings (zaal/werkplek lists, mail template)
     planning.py        the email to planning, with the admin-editable template
     housekeeping.py    deleting old data
-    backups.py         hourly copies of the SQLite file to /data/backups (48 kept)
     demo.py            made-up colleagues and shifts for the pilot, removable in one go
-    transaction.py     run_write (retry on write conflicts), notification outbox
+    transaction.py     run_write (SERIALIZABLE, retried on conflicts), notification outbox
+    sqlite_move.py     the one-off copy of the old SQLite file into Postgres
     errors.py          UserError
   web/
     session.py         current user, require_user/require_admin, CSRF origin check
@@ -54,7 +54,7 @@ app/
     routes/            public, auth, board, listings, account, admin
   templates/         Jinja2 pages; _macros.html holds the shift card
   static/            style.css (all styling), app.js (progressive enhancement), icon.svg
-migrations/          Alembic migrations (run at container start)
+migrations/          Alembic migrations (run at container start); sqlite-archive/ = before Postgres
 tests/               pytest, one file per area
 docs/styleguide.html every class of style.css in the three themes (open in a browser)
 ```
@@ -81,8 +81,8 @@ Example: Sanne taps **Overnemen** on Daan's shift.
 4. The route `web/routes/listings.py:react` gets its user from `require_user`, which loads
    the user and checks the cookie's `session_epoch` (so "log out everywhere" works).
 5. It calls `run_action(…, listings.react, …)`, which runs the service inside
-   `transaction.run_write`: a fresh transaction, committed at the end, retried if SQLite
-   reports a write conflict.
+   `transaction.run_write`: a fresh SERIALIZABLE transaction, committed at the end, run again
+   if Postgres cancels it for overlapping with another change.
 6. `services/listings.py:react` validates (listing still open, not your own, not already
    reacted), inserts the reaction, and calls `notify(…, mail=True)` for Daan: an in-app
    notification row, plus an email queued on the session if Daan verified an address and mail
@@ -132,7 +132,8 @@ There are no passwords and no email login. Ways in:
 | `python -m app.cli admin-link "Name"` | server shell | bootstrap the first admin |
 
 - **Guessing:** `services/ratelimit.py` counts failed `/join` and `/login/<token>` attempts per
-  client IP (10 per 10 minutes, in memory, failures only) and then answers "Te veel pogingen".
+  client IP (10 per 10 minutes, failures only) and then answers "Te veel pogingen". The
+  attempts are rows in `login_failures`, so both pods count the same ones.
 - **Session:** signed cookie (`SESSION_SECRET`), rolling 365 days, `HttpOnly`, `Secure`,
   `SameSite=Lax`. It contains the user id and `session_epoch`; bumping the epoch logs out
   every device.
@@ -158,21 +159,33 @@ Colleagues care about order, so it's made unambiguous and enforced by the databa
   renumbers.
 - **Reactions** are ordered by `(created_at, id)`; the owner sees them as #1, #2, … but may
   pick any of them.
-- **One reaction per person per listing** is a partial unique index (`uq_reaction_pending`),
-  so a double tap can't create two.
+- **One reaction per person per listing** is a partial unique index (`uq_reaction_pending`,
+  only on pending reactions), so a double tap can't create two.
+- **Unique names** (ignoring capitals) are a unique index on `lower(name)`; two people joining
+  with the same name at the same moment get one account and one friendly "al in gebruik".
+- **A login link works once,** also when it's tapped on two devices at the same moment
+  (`UPDATE … WHERE used_at IS NULL`).
 - **A shift can only be given away once.** `listings.accept` flips the listing with
   `UPDATE … WHERE status = 'open'` and the reaction with `… WHERE status = 'pending'`; if
   either affects zero rows, someone else was faster and the user gets a clear message.
 - **Invite links with a use limit** are counted the same way (`UPDATE … WHERE uses < max`).
-- **SQLite transactions:** `run_write` begins every change with `BEGIN IMMEDIATE`: it takes
-  SQLite's single write lock before the service reads anything, so its checks and its writes
-  see the same data, and a second writer waits (`busy_timeout`) instead of interleaving. Readers
-  are never blocked (WAL). If the wait runs out, `run_write` retries the change from scratch. `tests/test_concurrency.py`
-  races a crowd through the real app: reacting to one shift, double taps, the owner confirming
-  every reaction at once, posting at once.
+- **Transactions:** `run_write` runs every change SERIALIZABLE: Postgres guarantees the result
+  is as if the changes ran one after the other, so a change's checks ("still open?") and its
+  writes see the same data. When two changes overlap in a way that would break that, Postgres
+  cancels one (error `40001`) and `run_write` runs it again on fresh data (up to 10 times, with
+  a short random wait); the second time it sees the new state and the user gets the normal
+  message. Page loads read in the default READ COMMITTED and are never cancelled.
+  `tests/test_concurrency.py` races a crowd through the real app: reacting to one shift, double
+  taps, the owner confirming every reaction at once, posting at once, joining with one name,
+  one login link on many devices.
+- **Which writes use `run_write`:** every change that checks something before it writes. A
+  single unconditional update (mark notifications read, hide the help banner) commits directly.
 
-This is why the app runs as **exactly one process** (one replica, one uvicorn worker): SQLite
-on a single volume, and the housekeeping loop running inside it.
+**Two pods.** Production runs two app pods, replaced one at a time on a deploy. Work that only
+one of them may do takes a Postgres advisory lock (ids in `app/db.py`): migrations at start
+(the second pod waits, then finds nothing to do) and the cleanup loop (the second pod skips
+that round). Nothing that must be shared lives in a process: sessions are signed cookies and
+the rate limiter counts in a table.
 
 ## Swaps (ruilen)
 
@@ -199,36 +212,49 @@ getting it from a colleague. **Verstuurd** records that it was sent and tells th
 ## Data changes and migrations
 
 The schema is managed with Alembic (`migrations/`). The container runs
-`alembic upgrade head` before starting, and migrations only go forward.
+`alembic upgrade head` before starting (under an advisory lock, so two pods don't migrate at
+once), and migrations only go forward.
+
+**Every migration must also work for the release before it.** A deploy replaces the two pods
+one at a time, so for a minute the old release runs on the new schema. Add things first
+(a nullable column, or one with a default; a new table) and only start relying on them in the
+same or a later release; stop using a column in one release and drop it in the next. A rename
+is "add the new column, copy, use it", then a later "drop the old one".
 
 1. Change `app/models.py`.
 2. `.venv/bin/alembic revision --autogenerate -m "what changed"` and **read the result**:
-   replace `app.models.UTCDateTime()` by `sa.DateTime()` (migrations must not import the app)
+   replace `app.models.UTCDateTime(timezone=True)` by `sa.DateTime(timezone=True)` (migrations
+   must not import the app)
    and add any data migration by hand.
-3. Extend `tests/test_migrations.py` if existing rows are transformed.
+3. Extend `tests/test_migrations.py` if existing rows are transformed (it runs the migrations
+   on a scratch Postgres database).
 4. Run `.venv/bin/python -m scripts.dump_schema` and commit the regenerated `docs/schema.sql`
    and `docs/erd.md` (a test fails if you forget).
 5. Note it as a schema change in `CHANGELOG.md` (a rollback then needs a database restore).
 
-SQLite can't alter most columns, so Alembic's batch mode rebuilds tables (copy → drop →
-rename). `migrations/env.py` turns foreign keys off for that, or dropping `users` would
-cascade-delete everything. `tests/test_migrations.py` checks that data survives.
+Until December 2026 the app ran on a SQLite file; its migrations are kept in
+`migrations/sqlite-archive/`, and `migrations/versions/` starts again with one Postgres
+baseline. `python -m app.cli migrate-from-sqlite` copied the old data across once
+(`services/sqlite_move.py`, deploy/README.md).
 
 ## Testing
 
 ```bash
-.venv/bin/pytest -q          # ~100 tests, a few seconds
+docker compose up -d db      # once: the local Postgres (with a ruilingen_test database)
+.venv/bin/pytest -q          # ~120 tests, about half a minute
 ```
 
-Tests run against a temporary SQLite file with the real app (`TestClient`), logging in as
-made-up colleagues (`tests/conftest.py`). One file per area: `test_auth`, `test_listings`,
+Tests run against the `ruilingen_test` database (Postgres, like production; `TEST_DATABASE_URL`
+to use another) with the real app (`TestClient`), logging in as made-up colleagues
+(`tests/conftest.py`). The tables are created once and emptied before every test. One file per area: `test_auth`, `test_listings`,
 `test_trades`, `test_board`, `test_account`, `test_admin`, `test_planning`, `test_pages`,
-`test_tidy` (housekeeping, preferences, rate limits), `test_backups`, `test_demo`,
+`test_tidy` (housekeeping, preferences, rate limits), `test_demo`,
 `test_concurrency` (many colleagues racing for the same shift, through HTTP and threads),
-`test_load_seed`, `test_migrations`, `test_schema_docs` and `test_styleguide`.
+`test_load_seed`, `test_migrations` (the baseline on Postgres, the move from SQLite),
+`test_schema_docs` and `test_styleguide`.
 
 **Load test:** [`loadtest/README.md`](../loadtest/README.md): Locust with 50 simulated colleagues
 (locally, through Cloudflare against the test copy, or as a Job inside the cluster), test users
 from `scripts/seed_load.py`, and what counts as fast enough.
-CI runs lint (ruff), the tests, and `alembic check` (models and migrations agree) on every
-push and pull request.
+CI runs lint (ruff), the tests, and `alembic check` (models and migrations agree) against a
+Postgres service container on every push and pull request.

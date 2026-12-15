@@ -4,12 +4,12 @@ preferences that steer it (Profiel), overnight shifts and the help page."""
 from datetime import UTC, datetime, time, timedelta
 
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import delete, select
 
 from app.config import Settings, get_settings
 from app.db import SessionLocal
 from app.main import app
-from app.models import Notification, User
+from app.models import LoginFailure, Notification, User
 from app.services import housekeeping
 from tests.helpers import TODAY, post_offer, reactions, shown
 
@@ -230,7 +230,9 @@ def test_guessing_invite_codes_and_login_tokens_is_slowed_down():
         r = guesser.post("/join/nope", data={"name": "Iemand"})
         assert "Te veel pogingen" in r.text
 
-        ratelimit.reset()
+        with SessionLocal() as db:
+            db.execute(delete(LoginFailure))
+            db.commit()
         for _ in range(ratelimit.MAX_FAILURES):
             guesser.post("/login/nope", data={"next": ""}, follow_redirects=False)
         r = guesser.post("/login/nope", data={"next": ""}, follow_redirects=True)

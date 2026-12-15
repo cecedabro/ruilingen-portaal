@@ -10,7 +10,9 @@ metadata:
   name: default-ingress
   namespace: ruilingen
 spec:
-  podSelector: {}
+  podSelector:   # every pod except the database: that one has its own, stricter policy below
+    matchExpressions:
+    - {key: app.kubernetes.io/name, operator: NotIn, values: [ruilingen-db]}
   policyTypes:
   - Ingress
   ingress:
@@ -59,3 +61,21 @@ spec:
         cidr: 10.42.7.0/32
     - ipBlock:
         cidr: 10.42.7.1/32
+---
+# Postgres: only the Ruilingen app pods (label app=ruilingen) and the move/backup jobs
+# (label ruilingen-db-client=true) may connect. Not the LAN, Tailscale or the other pods.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-ingress
+  namespace: ruilingen
+spec:
+  podSelector:
+    matchLabels: {app.kubernetes.io/name: ruilingen-db}
+  policyTypes: [Ingress]
+  ingress:
+  - from:
+    - podSelector: {matchLabels: {app: ruilingen}}
+    - podSelector: {matchLabels: {ruilingen-db-client: "true"}}
+    ports:
+    - {protocol: TCP, port: 5432}

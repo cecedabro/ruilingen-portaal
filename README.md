@@ -36,11 +36,13 @@ Deliberately small and boring, so it's easy to understand and hard to break:
 
 - **Python** with [FastAPI](https://fastapi.tiangolo.com/). The server renders plain HTML pages
   with [Jinja2](https://jinja.palletsprojects.com/) templates. There's no separate frontend app.
-- **SQLite**, one database file, through SQLAlchemy. Alembic handles database changes.
+- **Postgres**, through SQLAlchemy. Alembic handles database changes. Locally it runs in
+  Docker (`docker compose`).
 - **One stylesheet** ([app/static/style.css](app/static/style.css)) and one small script
   ([app/static/app.js](app/static/app.js)) that only makes things faster. Every page also works
   without JavaScript.
-- **Hosting:** one container on a home Kubernetes cluster, behind a Cloudflare tunnel. A git tag
+- **Hosting:** two app containers and a Postgres container on a home Kubernetes cluster, behind
+  a Cloudflare tunnel. A git tag
   `vX.Y.Z` releases a new version.
 
 ## Find your way around
