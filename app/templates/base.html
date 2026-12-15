@@ -51,7 +51,7 @@
 <main class="wrap">
   {% if user and not user.help_seen and request.url.path != "/help" %}
   <div class="newhere">
-    <a href="/help">Nieuw hier? <b>Zo werkt het →</b></a>
+    <a href="/help">Nieuw hier? <b>Zo ruil je in 4 stappen →</b></a>
     <form method="post" action="/help/gezien"><input type="hidden" name="next" value="{{ request.url.path }}">
       <button class="notif-x" type="submit" aria-label="Sluiten" title="Sluiten">×</button></form>
   </div>
