@@ -112,7 +112,7 @@
   <div class="more">
     {{ facts(l.info, l.note) }}
     {% if l.is_swap %}
-    <div class="want"><b>{{ l.user.first_name if not mine else "Jij" }} wil terug:</b> {{ l.want_text or "maakt niet uit" }}</div>
+    <div class="want"><b>Te ruil voor:</b> {{ l.want_text or "maakt niet uit" }}</div>
     {% endif %}
 
     {% if not (mine and extra) %}
