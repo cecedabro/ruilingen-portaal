@@ -68,6 +68,8 @@ releases changed the schema.
 ## Test copy
 A throwaway copy at https://test.ruilingen.app follows every push to `dev`; see
 [`homelab-test/README.md`](homelab-test/README.md). Try changes there before releasing.
+Contributors get in via the Cloudflare Access allow list plus a join link; see
+[Giving a contributor access](homelab-test/README.md#giving-a-contributor-access).
 
 ## Runtime contract
 Things the cluster relies on. Changing any of them is a manifest change.
