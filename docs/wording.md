@@ -31,7 +31,7 @@ page or message sounds like the rest. Change this page first if a word should ch
 | **Mijn** | Mijn diensten, Mijn overzicht | the tab with your own posts, reactions and ruilen. In running text: "in Mijn". |
 | **Plaatsen** | Toevoegen, Aanbieden | putting a dienst on the board |
 | **reactie** / **reageren** | aanvraag, bod | a colleague answering a post |
-| **voorstel** / **voorstellen** | aanbod | a reactie that offers a dienst back |
+| **voorstel** | aanbod | only as a verb on a button ("Ruil voorstellen"). Whatever comes back is a **reactie**, so the status always says "1 reactie" / "2 reacties". |
 | **Bevestigen** / **Afwijzen** | Ja / Nee, Accepteren | the poster's answer to a reactie |
 | **rond** | afgerond, geaccepteerd | a confirmed ruil |
 | **Intrekken** | annuleren | taking back your own reactie, or an invite link |
