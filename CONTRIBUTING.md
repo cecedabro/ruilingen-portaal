@@ -135,10 +135,12 @@ because the security policy blocks inline styles.
 
 ## How a change gets to the live app
 
-```
-your branch ──pull request──► dev ──(automatic)──► test.ruilingen.app
-                               │
-                               └──"Release" pull request──► main ──tag vX.Y.Z──► ruilingen.app
+```mermaid
+flowchart LR
+    A([your branch]) -->|pull request| B[dev]
+    B -->|automatic| C([test.ruilingen.app])
+    B -->|"Release" pull request| D[main]
+    D -->|tag vX.Y.Z| E([ruilingen.app])
 ```
 
 | Branch | What it is | Who changes it |

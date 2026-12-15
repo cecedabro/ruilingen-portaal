@@ -17,16 +17,21 @@ Conventions:
 
 ## Tables
 
+```mermaid
+flowchart LR
+    users -->|has many| listings
+    users -->|has many| reactions
+    users -->|has many| notifications
+    users -->|has many| hidden_deals
+    users -->|has many| login_tokens
+    users -->|"created_by"| invite_links
+    listings -->|has many| reactions
+    listings -->|"mail_sent_by"| users
+    hidden_deals -->|hides| listings
+    app_settings["app_settings<br/>(key/value, no relations)"]
 ```
-users ─┬─< listings ─┬─< reactions >── users
-       │             └── mail_sent_by ──> users
-       ├─< reactions
-       ├─< notifications
-       ├─< hidden_deals >── listings
-       ├─< login_tokens
-       └─< invite_links (created_by)
-app_settings  (key/value, no relations)
-```
+
+Full column-level diagram: [erd.md](erd.md).
 
 ### `users`: a colleague
 
@@ -80,14 +85,26 @@ app_settings  (key/value, no relations)
 Index `uq_reaction_pending`: unique `(listing_id, user_id)` **where** `status = 'pending'`:
 one open reaction per person per listing, enforced by SQLite itself.
 
-```
-listing:   open ──(owner confirms a reaction)──► taken
-             └───(owner or admin removes it)───► removed
+Listing status:
 
-reaction:  pending ──► accepted    owner chose this one (the listing becomes taken)
-                   ├─► declined    owner said no
-                   ├─► withdrawn   reactor took it back
-                   └─► expired     another one was chosen, or the listing was removed
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> open
+    open --> taken: owner confirms a reaction
+    open --> removed: owner or admin removes it
+```
+
+Reaction status:
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> pending
+    pending --> accepted: owner chose this one, listing becomes taken
+    pending --> declined: owner said no
+    pending --> withdrawn: reactor took it back
+    pending --> expired: another one chosen or listing removed
 ```
 
 A **completed swap** is a `taken` listing plus its `accepted` reaction. Who gives and who
