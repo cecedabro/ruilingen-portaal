@@ -118,6 +118,16 @@ turns it into an error flash and the same redirect.
   side by side. `tests/test_styleguide.py` checks that every class in the stylesheet appears in
   the style guide, that templates only use defined classes, and that nothing styles itself
   inline. System fonts only.
+- **Home-screen app.** `GET /manifest.webmanifest` (a route, not a static file, because the test
+  copy gets its own name "Ruilingen test" and amber icons) plus `<link rel="manifest">`,
+  apple-touch-icon and `apple-mobile-web-app-*` tags in `base.html` make "add to home screen" open
+  a standalone window. The PNG icons in `static/icons/` are drawn by `scripts/make_icons.py`
+  (one-off; Pillow is not a dependency). `<meta name="theme-color">` follows the header colour of
+  the stored theme (`THEME_COLORS` in `responses.py`, checked against `style.css` by a test; the
+  theme button updates it). **There is deliberately no service worker**: it would cache pages and
+  assets, and a release must reach everyone at once, so there is no offline mode and nothing to
+  invalidate. Every page has the brand link and (when logged in) the tab bar, so the missing
+  browser back button in standalone mode is never a dead end; safe areas use `env(safe-area-inset-*)`.
 - **Caching.** Asset URLs carry `?v=<hash of all static files>`, so they're cached for a year
   and a deploy still reaches everyone at once. HTML is `no-store`.
 

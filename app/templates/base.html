@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="{{ THEME_COLORS[theme] }}">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="{{ pwa_icon(settings, 'apple-touch-icon') }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ app_title(settings) }}">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>{% block title %}{{ settings.app_name }}{% endblock %}</title>
 <link rel="icon" href="/static/{{ 'icon-test.svg' if settings.environment_label else 'icon.svg' }}?v={{ static_v }}" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css?v={{ static_v }}">

@@ -19,6 +19,12 @@ function init(root) {
   // remembers it in a cookie the server also reads.
   var NEXT = { light: "dark", dark: "roze", roze: "light" };
   var LABEL = { light: "Donker thema", dark: "Roze thema", roze: "Licht thema" };
+  // The browser's address bar follows the header colour of the theme.
+  function syncThemeColor() {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    var header = document.querySelector("header.top");
+    if (meta && header) meta.content = getComputedStyle(header).backgroundColor;
+  }
   root.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function (e) {
       e.preventDefault();
@@ -27,9 +33,10 @@ function init(root) {
       var next = NEXT[html.dataset.theme] || "dark";
       // Cross-fade to the new colours where the browser can (Chrome, Safari 18+).
       if (document.startViewTransition && !reducedMotion()) {
-        document.startViewTransition(function () { html.dataset.theme = next; });
+        document.startViewTransition(function () { html.dataset.theme = next; syncThemeColor(); });
       } else {
         html.dataset.theme = next;
+        syncThemeColor();
       }
       document.cookie = "theme=" + next + "; max-age=31536000; path=/; samesite=lax" + secure;
       btn.setAttribute("aria-label", LABEL[next]);

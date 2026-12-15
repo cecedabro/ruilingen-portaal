@@ -1,12 +1,21 @@
 from fastapi import APIRouter, Depends, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
-from app.web.responses import next_theme, redirect, render, safe_next
+from app.web.responses import (
+    BACKGROUND_COLOR,
+    THEME_COLORS,
+    app_title,
+    next_theme,
+    pwa_icon,
+    redirect,
+    render,
+    safe_next,
+)
 from app.web.session import current_user, require_user
 
 router = APIRouter()
@@ -17,6 +26,41 @@ def healthz(db: Session = Depends(get_db)):
     """Used by the Kubernetes probes and the homelab status page: must stay public."""
     db.execute(select(1))
     return PlainTextResponse("ok")
+
+
+@router.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    """What makes "add to home screen" an app: its own window, name and icon. Public (the
+    browser fetches it without cookies) and dynamic, because the test copy has its own name and
+    amber icons, so both can sit side by side on a phone. There is deliberately no service
+    worker: every release must reach everyone at once (docs/architecture.md, Frontend)."""
+    settings = get_settings()
+    title = app_title(settings)
+    icons = [
+        {"src": pwa_icon(settings, "icon-192"), "sizes": "192x192", "type": "image/png"},
+        {"src": pwa_icon(settings, "icon-512"), "sizes": "512x512", "type": "image/png"},
+        {
+            "src": pwa_icon(settings, "icon-maskable-512"),
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable",
+        },
+    ]
+    return JSONResponse(
+        {
+            "id": "/",
+            "name": title,
+            "short_name": title,
+            "lang": "nl",
+            "start_url": "/",
+            "scope": "/",
+            "display": "standalone",
+            "background_color": BACKGROUND_COLOR,
+            "theme_color": THEME_COLORS["light"],
+            "icons": icons,
+        },
+        media_type="application/manifest+json",
+    )
 
 
 @router.get("/")
