@@ -15,6 +15,7 @@
   <p class="meta">Je blijft ingelogd op dit apparaat. Geen e-mail of wachtwoord nodig.</p>
 {% else %}
   <h2>Deze link werkt niet meer</h2>
+  {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
   <p>Hij is verlopen, vol of ingetrokken. Vraag een nieuwe link in de groepsapp.</p>
 {% endif %}
 </div>

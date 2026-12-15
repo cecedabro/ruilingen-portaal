@@ -218,3 +218,33 @@ def test_one_time_links_are_shown_once_after_a_redirect(people):
     assert r.status_code == 303
     assert "/login/" in s.get("/account").text
     assert "/login/" not in s.get("/account").text
+
+
+def test_guessing_invite_codes_and_login_tokens_is_slowed_down():
+    from app.services import ratelimit
+
+    with TestClient(app) as guesser:
+        for _ in range(ratelimit.MAX_FAILURES):
+            r = guesser.post("/join/nope", data={"name": "Iemand"})
+            assert "werkt niet meer" in r.text
+        r = guesser.post("/join/nope", data={"name": "Iemand"})
+        assert "Te veel pogingen" in r.text
+
+        ratelimit.reset()
+        for _ in range(ratelimit.MAX_FAILURES):
+            guesser.post("/login/nope", data={"next": ""}, follow_redirects=False)
+        r = guesser.post("/login/nope", data={"next": ""}, follow_redirects=True)
+        assert "Te veel pogingen" in r.text
+
+
+def test_a_taken_name_does_not_count_as_guessing():
+    from app.services import invites, ratelimit
+
+    with SessionLocal() as db:
+        code = invites.main_link(db).code
+    with TestClient(app) as c:
+        c.post(f"/join/{code}", data={"name": "Eva Voorbeeld"})
+    with TestClient(app) as other:
+        for _ in range(ratelimit.MAX_FAILURES + 2):
+            r = other.post(f"/join/{code}", data={"name": "Eva Voorbeeld"})
+            assert "Te veel pogingen" not in r.text

@@ -130,6 +130,8 @@ There are no passwords and no email login. Ways in:
 | One-time login link `/login/<token>` | Account → "Ander apparaat koppelen", or Beheer → Inloglink | single use, 20 min (admin: 24 h), stored hashed |
 | `python -m app.cli admin-link "Name"` | server shell | bootstrap the first admin |
 
+- **Guessing:** `services/ratelimit.py` counts failed `/join` and `/login/<token>` attempts per
+  client IP (10 per 10 minutes, in memory, failures only) and then answers "Te veel pogingen".
 - **Session:** signed cookie (`SESSION_SECRET`), rolling 365 days, `HttpOnly`, `Secure`,
   `SameSite=Lax`. It contains the user id and `session_epoch`; bumping the epoch logs out
   every device.

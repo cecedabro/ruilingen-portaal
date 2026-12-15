@@ -12,6 +12,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 ## Unreleased
 - **Test copy:** optional `ENVIRONMENT_LABEL` setting shows a banner on every page (empty = none).
   Reference manifests for a separate test deployment are in `deploy/homelab-test/`.
+- **Guessing is slowed down:** after 10 failed tries in 10 minutes from one IP, `/join/<code>` and
+  `/login/<token>` answer "Te veel pogingen" (failures only, in memory; a taken name doesn't count).
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none

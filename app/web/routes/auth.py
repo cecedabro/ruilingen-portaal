@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
 from app.db import get_db
-from app.services import invites, logins
+from app.services import invites, logins, ratelimit
 from app.services.errors import UserError
 from app.web.responses import flash, redirect, render, safe_next
 from app.web.session import current_user, log_in, log_out
@@ -26,6 +26,10 @@ def logout(request: Request):
     return redirect("/login")
 
 
+def _ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
 # ---------------------------------------------------------------- invite links
 
 
@@ -43,11 +47,18 @@ def join_form(request: Request, code: str, user=Depends(current_user), db=Depend
 
 @router.post("/join/{code}", response_class=HTMLResponse)
 def join_submit(request: Request, code: str, name: str = Form(""), db=Depends(get_db)):
+    ip = _ip(request)
     try:
+        ratelimit.check("join", ip)
         user = invites.join(db, code, name)
     except UserError as e:
         db.rollback()
-        return _join_page(request, db, code, name, str(e), status_code=422)
+        dead = invites.usable_link(db, code) is None
+        if dead and not str(e).startswith("Te veel"):  # a wrong code, not a taken name
+            ratelimit.record_failure("join", ip)
+        # A dead link already says so on the page; only the slow-down needs its own message.
+        shown = str(e) if not dead or str(e).startswith("Te veel") else ""
+        return _join_page(request, db, code, name, shown, status_code=422)
     log_in(request, user)
     if user.is_admin:
         flash(request, "Welkom! Je bent beheerder: zie Beheer onderaan de pagina.")
@@ -74,8 +85,15 @@ def login_link(request: Request, token: str, next: str | None = None, db=Depends
 
 @router.post("/login/{token}")
 def login_link_use(request: Request, token: str, next: str = Form(""), db=Depends(get_db)):
+    ip = _ip(request)
+    try:
+        ratelimit.check("login", ip)
+    except UserError as e:
+        flash(request, str(e), "error")
+        return redirect("/login")
     user = logins.consume_login(db, token)
     if user is None:
+        ratelimit.record_failure("login", ip)
         flash(request, "Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.", "error")
         return redirect("/login")
     log_in(request, user)

@@ -16,6 +16,7 @@ from app import mail  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
+from app.services import ratelimit  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
@@ -23,6 +24,7 @@ def fresh_db():
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     mail.outbox.clear()
+    ratelimit.reset()
     yield
 
 
