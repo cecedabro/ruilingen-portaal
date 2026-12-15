@@ -21,11 +21,29 @@ As with `deploy/homelab/`, these files are **only a reference copy**; the live o
 - `apps/network-policies/ruilingen-test.yaml` same ingress rules as production
 - `apps/flux/ruilingen-test-image-policy.yaml` follow `dev` builds
 
+## How the live copy differs from these files
+The Homelab session set this up in `cecedabro/homelab`; three things there differ on purpose:
+- **Image:** the live `apps/ruilingen-test/deployment.yaml` names a concrete tag
+  (`ghcr.io/cecedabro/ruilingen-portaal:dev-<timestamp>-<sha>`), not `:dev`. Flux image automation
+  rewrites that tag after every `dev` build (commits titled "Flux: update images"). Keep the
+  `# {"$imagepolicy": "flux-system:ruilingen-test"}` marker on the line.
+- **ImagePolicy:** it lives in `apps/flux/image-automation.yaml` next to production's policy, not
+  in a file of its own. It reuses the ImageRepository `ruilingen` and picks the newest
+  `^dev-(?P<ts>[0-9]{14})-[a-f0-9]+$` tag by timestamp.
+  `apps/flux/ruilingen-test-image-policy.yaml` here is only the same policy shown on its own.
+- **Backups:** the PVC manifest is the same, but the Longhorn volume behind it carries the label
+  `recurring-job-group.longhorn.io/metrics=enabled` and not `.../default`. So it gets the weekly
+  filesystem trim but not the `daily-backup` job (group `default`). That label is set on the
+  Longhorn `Volume` object, not in git: a recreated PVC gets a new volume in the default
+  group again, so label it again (or accept a backup of throwaway data).
+
 ## Setup (done in the homelab repo and Cloudflare)
 1. OpenBao `ruilingen/test`: `SESSION_SECRET` (new random, never production's) and
    `PLANNING_EMAIL` (made up, e.g. `planning@voorbeeld.nl`).
 2. Copy `apps/ruilingen-test/` and the network policy into the homelab repo; add the ImagePolicy
-   and let the existing ImageUpdateAutomation also update `apps/ruilingen-test/deployment.yaml`.
+   to `apps/flux/image-automation.yaml` and let the existing ImageUpdateAutomation also update
+   `apps/ruilingen-test/deployment.yaml`. Move the Longhorn volume out of the `default` group
+   (see above).
 3. Cloudflare tunnel: public hostname `test.ruilingen.app` → `http://ruilingen-test.ruilingen-test.svc:80`.
 4. Cloudflare Access: an application for `test.ruilingen.app`, policy "allow: the owner's email"
    (the `/healthz` path may stay open for a status check).
