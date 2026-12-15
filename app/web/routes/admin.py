@@ -206,7 +206,7 @@ def delete_listing(
         listings.admin_remove_listing,
         user,
         listing_id,
-        ok="Dienst verwijderd.",
+        ok="Dienst weggehaald.",
         go_to=safe_next(next, "/aangeboden"),
     )
 

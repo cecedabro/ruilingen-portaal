@@ -286,7 +286,7 @@ def mail_sent(
         listings.mark_mail_sent,
         user,
         listing_id,
-        ok="Genoteerd.",
+        ok="Genoteerd: planning is gemaild.",
         go_to=f"/mijn#l{listing_id}",
     )
 
@@ -300,5 +300,12 @@ def hide_deal(
     db=Depends(get_db),
 ):
     return run_action(
-        request, db, background, listings.hide_deal, user, listing_id, ok="Gewist.", go_to="/mijn"
+        request,
+        db,
+        background,
+        listings.hide_deal,
+        user,
+        listing_id,
+        ok="Ruil gewist.",
+        go_to="/mijn",
     )

@@ -6,9 +6,9 @@
   <h2>Link voor je andere apparaat</h2>
   <div class="copyrow">
     <input id="devlink" value="{{ device_link }}" readonly>
-    <button class="btn" type="button" data-copy="devlink" hidden>Kopieer</button>
+    <button class="btn" type="button" data-copy="devlink" hidden>Kopiëren</button>
   </div>
-  <p class="meta">Open hem op je andere apparaat (bijv. stuur hem naar jezelf). Werkt {{ settings.login_link_minutes }} minuten, één keer.</p>
+  <p class="meta">Open hem op je andere apparaat, bijvoorbeeld door hem naar jezelf te sturen. Werkt één keer, {{ settings.login_link_minutes }} minuten lang.</p>
 </div>
 {% endif %}
 
@@ -25,15 +25,15 @@
 <form class="form" method="post" action="/account/voorkeuren" id="voorkeuren">
   <h2>Voorkeuren</h2>
   <fieldset class="field">
-    <legend>Ruilingen in "Mijn diensten" tonen</legend>
+    <legend>Afgeronde ruilen in Mijn tonen</legend>
     {% for value, label in [("0", "Tot na de dienst"), ("7", "Nog een week na de dienst"), ("", "Tot ze vanzelf verdwijnen (na " ~ (settings.retention_days // 7) ~ " weken)")] %}
     <label class="check"><input type="radio" name="keep_deals" value="{{ value }}" {% if keep_deals == value %}checked{% endif %}><span>{{ label }}</span></label>
     {% endfor %}
-    <p class="meta">Een ruil blijft staan tot een van jullie bij de mail naar planning op <b>Verstuurd</b> heeft getikt.</p>
+    <p class="meta">Een ruil blijft hoe dan ook staan tot een van jullie op <b>Gemaild</b> heeft getikt.</p>
   </fieldset>
   <fieldset class="field">
     <legend>Gelezen meldingen wissen</legend>
-    {% for value, label in [("1", "Na een dag"), ("7", "Na een week"), ("", "Niet (na " ~ (settings.retention_days // 7) ~ " weken vanzelf)")] %}
+    {% for value, label in [("1", "Na een dag"), ("7", "Na een week"), ("", "Zelf (na " ~ (settings.retention_days // 7) ~ " weken vanzelf)")] %}
     <label class="check"><input type="radio" name="keep_read" value="{{ value }}" {% if keep_read == value %}checked{% endif %}><span>{{ label }}</span></label>
     {% endfor %}
   </fieldset>
@@ -58,24 +58,24 @@
   {% if user.email %}
   <p>Als iemand op je dienst reageert, krijg je een mail op <b>{{ user.email }}</b>.</p>
   {% else %}
-  <p class="meta">Optioneel: een mail als iemand op je dienst reageert. Zonder e-mail zie je het alleen bij het belletje in de app.</p>
+  <p class="meta">Optioneel: een mail als iemand op je dienst reageert. Zonder e-mailadres zie je het alleen bij het belletje.</p>
   {% endif %}
   {% if pending_email %}
-  <p><span class="status wait">Wacht op bevestiging</span> <span class="meta">We hebben een mail gestuurd naar {{ pending_email }}. Klik op de link erin om het adres te bevestigen.</span></p>
+  <p><span class="status wait">Wacht op bevestiging</span> <span class="meta">Open de link in de mail die we naar {{ pending_email }} stuurden.</span></p>
   {% endif %}
 
   {% if user.email %}
   <div class="actions">
     <details class="offer">
-      <summary class="btn secondary">Wijzig adres</summary>
+      <summary class="btn secondary">Adres wijzigen</summary>
       <form class="stack" method="post" action="/account/email">
         <div class="field"><label for="email-new">Nieuw e-mailadres</label>
           <input id="email-new" name="email" type="email" required autocomplete="email" placeholder="naam@voorbeeld.nl"></div>
-        <div><button class="btn primary" type="submit">Stuur bevestiging</button></div>
+        <div><button class="btn primary" type="submit">Bevestiging sturen</button></div>
       </form>
     </details>
     <form class="inline" method="post" action="/account/email/remove" data-confirm="Je e-mailadres verwijderen? Je krijgt dan geen mails meer.">
-      <button class="linkish danger" type="submit">Verwijder e-mailadres</button>
+      <button class="linkish danger" type="submit">E-mailadres verwijderen</button>
     </form>
   </div>
   {% else %}
@@ -83,7 +83,7 @@
     <div class="field"><label for="email-add">E-mailadres</label>
       <div class="copyrow">
         <input id="email-add" name="email" type="email" required autocomplete="email" placeholder="naam@voorbeeld.nl">
-        <button class="btn primary" type="submit">Koppel</button>
+        <button class="btn primary" type="submit">Toevoegen</button>
       </div></div>
   </form>
   {% endif %}
@@ -95,14 +95,14 @@
     <form method="post" action="/account/device-link"><button class="btn" type="submit">Ander apparaat koppelen</button></form>
     <form method="post" action="/account/logout-everywhere" data-confirm="Overal uitloggen?"><button class="btn" type="submit">Overal uitloggen</button></form>
   </div>
-  <p class="meta">Telefoon kwijt of nieuwe telefoon? Koppel hem hier vanaf een ander apparaat, of vraag een beheerder om een inloglink.</p>
+  <p class="meta">Nieuwe telefoon of telefoon kwijt? Koppel hem hier, of vraag een beheerder om een inloglink.</p>
 </div>
 
 <form class="form" method="post" action="/account/delete" data-confirm="Account en al je gegevens verwijderen?">
   <div class="field"><label for="confirm">Account verwijderen: typ <b>verwijder</b></label>
     <div class="copyrow">
       <input id="confirm" name="confirm" autocomplete="off">
-      <button class="btn danger" type="submit">Verwijder</button>
+      <button class="btn danger" type="submit">Verwijderen</button>
     </div>
   </div>
 </form>

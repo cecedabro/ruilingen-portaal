@@ -10,7 +10,7 @@
 </div>
 {% endif %}
 {% if not items %}
-<div class="empty">Nog niks geplaatst of gereageerd.</div>
+<div class="empty">Je hebt nog niks geplaatst of gereageerd.</div>
 {% else %}
 <div class="list">
 {% for l, deal, mail in items %}
@@ -45,16 +45,16 @@
       {% else %}
       <div class="act">
         <a class="btn primary" href="{{ mail.mailto }}">Mail naar planning</a>
-        <button class="btn secondary" type="button" data-copy="mailtext{{ l.id }}" hidden>Kopieer</button>
+        <button class="btn secondary" type="button" data-copy="mailtext{{ l.id }}" hidden>Kopiëren</button>
         <form class="inline" method="post" action="/listings/{{ l.id }}/mail-sent">
-          <button class="linkish" type="submit">Verstuurd ✓</button>
+          <button class="linkish" type="submit">Gemaild ✓</button>
         </form>
       </div>
       <details class="mailtext">
         <summary>Bekijk de mail</summary>
         <pre class="mail" id="mailtext{{ l.id }}">{{ mail.as_text }}</pre>
       </details>
-      <p class="meta">Eén van jullie verstuurt hem, vanuit je eigen mail. Tik daarna op "Verstuurd".</p>
+      <p class="meta">Eén van jullie mailt planning vanuit de eigen mail en tikt daarna op Gemaild.</p>
       {% endif %}
       <form class="wipe" method="post" action="/listings/{{ l.id }}/wissen"
         data-confirm="{{ 'Uit je lijst wissen?' if l.mail_sent_at else 'Planning is nog niet gemaild. Toch uit je lijst wissen?' }}">
@@ -84,7 +84,7 @@
         {% endif %}
         <div class="actions">
           <form class="inline" method="post" action="/reactions/{{ r.id }}/accept"><button class="btn ok" type="submit">Bevestigen</button></form>
-          <form class="inline" method="post" action="/reactions/{{ r.id }}/decline"><button class="btn" type="submit">Nee</button></form>
+          <form class="inline" method="post" action="/reactions/{{ r.id }}/decline"><button class="btn" type="submit">Afwijzen</button></form>
         </div>
       </div>
       {% else %}

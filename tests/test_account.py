@@ -120,7 +120,7 @@ def _email_of(name):
 def test_account_shows_address_pending_state_and_remove():
     d = join(TestClient(app), "Daan Bakker")  # joined with just a name: no address yet
     page = d.get("/account").text
-    assert "Koppel" in page and "Wijzig adres" not in page  # no address yet
+    assert "Toevoegen" in page and "Adres wijzigen" not in page  # no address yet
 
     d.post("/account/email", data={"email": "daan@voorbeeld.nl"})
     page = d.get("/account").text
@@ -130,7 +130,7 @@ def test_account_shows_address_pending_state_and_remove():
     _confirm_email(d, "daan@voorbeeld.nl")
     page = d.get("/account").text
     assert "Wacht op bevestiging" not in page
-    assert "Wijzig adres" in page and "Verwijder e-mailadres" in page
+    assert "Adres wijzigen" in page and "E-mailadres verwijderen" in page
     assert _email_of("Daan Bakker") == "daan@voorbeeld.nl"
 
 

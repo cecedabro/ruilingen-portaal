@@ -13,6 +13,9 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none
+- **Time filter:** the filter on Geven and Nemen has a "Vanaf" time (e.g. 17:00): only shifts
+  that start at or after it. A bare dagdeel counts from its usual start; a request without any
+  time stays visible.
 - **Undo for Weghalen:** after taking down your own shift, Mijn shows "Ongedaan maken" for 10
   minutes. The shift comes back in its old place in the posting order, and the reactions that were
   waiting come back as pending (those people get a notification). Not offered for shifts a
