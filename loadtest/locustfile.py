@@ -11,6 +11,8 @@ boards (Geven = /aangeboden, Nemen = /gezocht) and Mijn, sometimes posting a shi
 proposing a swap, withdrawing, confirming a reaction on their own shift. And every RUSH_SECONDS
 a "rush": everyone who picked the rush task waits for the same moment and reacts to the same
 shift, while its owner confirms the first reaction. That's the race the app must get right.
+Halfway between two rushes there's a "roster release": everyone who picked that task posts a
+shift in the same instant.
 
 How the app is driven, exactly like a phone without JavaScript tricks:
 - POST → 303 → GET: each POST is sent without following the redirect, then the redirected
@@ -168,7 +170,7 @@ class Colleague(HttpUser):
         ) as r:
             self._insecure_cookies()
             if r.status_code != 303:
-                r.failure(f"{r.status_code}: {r.text[:200]}")
+                r.failure(f"{r.status_code}: {r.text[:200] or repr(r.error)}")
                 return ""
             target = r.headers["location"]
         found = FLASH.search(self.page(target, name=f"{name} → page"))
@@ -234,10 +236,16 @@ class Colleague(HttpUser):
         )
 
     @task(5)
-    def post_a_shift(self):
+    def post_a_shift(self, name: str = "/plaatsen (post)", together: bool = False):
         if self.own_open >= MAX_OWN_OPEN:
             return self.take_one_down()
         self.page("/plaatsen")
+        if together:  # the form is filled in; everyone taps "Plaatsen" at the same moment
+            half = RUSH_SECONDS / 2
+            gevent.sleep((half - time.time() % RUSH_SECONDS) % RUSH_SECONDS or RUSH_SECONDS)
+            # uvicorn closes idle keep-alive connections after 5 s; a browser retries a POST
+            # that hits one being closed, the test client doesn't. Start on a fresh one.
+            self.client.close()
         day = (date.today() + timedelta(days=random.randint(2, 25))).isoformat()
         start, end = random.choice(TIMES)
         if random.random() < 0.75:
@@ -249,7 +257,7 @@ class Colleague(HttpUser):
         with self.client.post(
             "/plaatsen",
             data=data,
-            name="/plaatsen (post)",
+            name=name,
             allow_redirects=False,
             headers=self._post_headers(),
             catch_response=True,
@@ -257,11 +265,18 @@ class Colleague(HttpUser):
             self._insecure_cookies()
             if r.status_code != 303:  # 422 = the form came back with a broken rule
                 found = FLASH.search(r.text) or re.search(r'class="error"[^>]*>([^<]*)', r.text)
-                r.failure(f"{r.status_code}: {found.group(0) if found else r.text[:200]}")
+                detail = found.group(0) if found else (r.text[:200] or repr(r.error))
+                r.failure(f"{r.status_code}: {detail}")
                 return
             target = r.headers["location"]
         self.own_open += 1
-        self.page(target, name="/plaatsen (post) → page")
+        self.page(target, name=f"{name} → page")
+
+    @task(3)
+    def roster_release(self):
+        """The new roster is out: halfway between two rushes, everyone who picked this task
+        posts a shift in the same instant (the write queue at its worst)."""
+        self.post_a_shift(name="roster: post", together=True)
 
     def take_one_down(self):
         ids = REMOVE.findall(self.page("/mijn"))
@@ -297,6 +312,7 @@ class Colleague(HttpUser):
         come in: the race between taking and confirming."""
         target = rush_listing(time.time())
         gevent.sleep(RUSH_SECONDS - time.time() % RUSH_SECONDS + random.uniform(0, 0.05))
+        self.client.close()  # fresh connection, see post_a_shift
         lid = target["id"]
         if target["owner"] != self.account:
             self.act(f"/listings/{lid}/react", "rush: react", {"next": "/aangeboden"})

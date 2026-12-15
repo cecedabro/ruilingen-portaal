@@ -11,7 +11,6 @@ import threading
 from collections import Counter
 from datetime import timedelta
 
-import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
@@ -136,12 +135,6 @@ def test_owner_confirming_many_reactions_at_once_gives_the_shift_away_once():
         assert s.get(Listing, listing.id).status == ListingStatus.TAKEN
 
 
-@pytest.mark.xfail(
-    reason="Known race: run_write reads before SQLite's write lock is taken, so a reaction can "
-    "land as 'pending' on a shift that was given away a moment earlier. Fix: BEGIN IMMEDIATE "
-    "in run_write (separate PR); then remove this marker.",
-    strict=False,
-)
 def test_crowd_takes_shifts_while_the_owner_confirms():
     """Reacting and confirming overlap: nobody is left waiting on a shift that's gone."""
     (owner, o_client), *others = crowd(CROWD + 1)
@@ -164,8 +157,9 @@ def test_crowd_takes_shifts_while_the_owner_confirms():
     assert not [r for r in rows if r.status == ReactionStatus.PENDING]
 
 
-def test_crowd_posts_at_once_and_every_shift_lands():
-    people = crowd(CROWD)
+def test_roster_release_everyone_posts_at_once_and_every_shift_lands():
+    """The new roster is out: 50 colleagues post their shifts in the same instant."""
+    people = crowd(50)
     per_person = 3
 
     def post_three(c, i):
@@ -189,11 +183,11 @@ def test_crowd_posts_at_once_and_every_shift_lands():
 
     results = at_once([lambda c=c, i=i: post_three(c, i) for i, (_, c) in enumerate(people)])
 
-    assert results == [[303] * per_person] * CROWD, results
+    assert results == [[303] * per_person] * len(people), results
     with SessionLocal() as s:
         total = s.scalar(select(func.count(Listing.id)))
         notes = set(s.scalars(select(Listing.note)))
         per_user = Counter(s.scalars(select(Listing.user_id)))
-    assert total == CROWD * per_person
-    assert notes == {f"load {i}-{k}" for i in range(CROWD) for k in range(per_person)}
+    assert total == len(people) * per_person
+    assert notes == {f"load {i}-{k}" for i in range(len(people)) for k in range(per_person)}
     assert set(per_user.values()) == {per_person}

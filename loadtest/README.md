@@ -26,6 +26,7 @@ person is slower; this is a busy evening squeezed together):
 | 5 | post a shift (75 % offers, 25 % requests); with 20 open, take one down instead |
 | 4 | confirm (or sometimes decline) a reaction on their own shift |
 | 2 | withdraw a reaction |
+| 3 | **roster release**: open Plaatsen, then post a shift at the same instant as everyone else who picked it (halfway between two rushes) |
 | 4 | **rush**: wait for the next 20-second mark and react to *that window's* rush shift together with everyone else who picked it; its owner confirms a moment later, while late reactions still arrive |
 
 Like a phone, every POST is answered with a redirect that is then fetched, and after every full
@@ -197,9 +198,13 @@ database seeded with the defaults (≈ 160 open shifts on Geven at the start, �
 | fast: 1–4 s think time, prefetch on, 3 min | 25.7 | 1400 ms | 2400 ms | 3000 ms | 920 / 1800 ms |
 | fast, prefetch off, 2 min | 23.0 | 25 ms | 1100 ms | 1700 ms | 6 / 370 ms |
 | realistic: 5–15 s think time, prefetch on, 3 min | 24.0 | 19 ms | 220 ms | 440 ms | 6 / 29 ms |
+| *with `BEGIN IMMEDIATE` and roster-release moments:* | | | | | |
+| fast, prefetch on, 3 min | 25.7 | 1300 ms | 2300 ms | 3000 ms | 800 / 1700 ms |
+| realistic, prefetch on, 3 min | 25.1 | 30 ms | 260 ms | 610 ms | 12 / 180 ms; roster posts 14 / 40 ms |
 
 What this says:
-- **Correct under load:** no 5xx, no failed request, every action ended in its expected message,
+- **Correct under load:** no 5xx (one fast run had one dropped connection, a test-client
+  keep-alive artefact, now avoided), no failed request, every action ended in its expected message,
   and the data was consistent after every run. Racing reactions on rush shifts: all landed, one
   confirmation per shift.
 - **The ceiling is ~25 requests/s** on this machine, whatever the mix. Below it (the realistic
