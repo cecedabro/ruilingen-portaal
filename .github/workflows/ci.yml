@@ -32,7 +32,9 @@ jobs:
         run: |
           pip install uv
           uv pip compile pyproject.toml --universal --python-version 3.13 --no-header -q -o /tmp/check.lock
-          diff -u requirements.lock /tmp/check.lock || {
+          # Compare names and versions only: uv versions lay out the platform conditions differently.
+          pins() { grep -oE '^[A-Za-z0-9_.-]+==[^ ;]+' "$1" | sort; }
+          diff -u <(pins requirements.lock) <(pins /tmp/check.lock) || {
             echo "::error::requirements.lock is out of date. Run: uv pip compile pyproject.toml --universal --python-version 3.13 --no-header -o requirements.lock"
             exit 1
           }

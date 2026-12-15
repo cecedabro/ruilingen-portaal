@@ -5,7 +5,10 @@ Live at **https://ruilingen.app** (a pilot on a home server: if it's down, use t
 
 Want to help, or just look around? You can run the whole app on your own computer in about five
 minutes, with made-up colleagues and shifts. Nothing you do there touches the real app.
-→ **[Run it on your computer](CONTRIBUTING.md#run-it-on-your-computer)**
+
+- **[Run it on your computer](CONTRIBUTING.md#run-it-on-your-computer)**
+- **[How to get a change in](CONTRIBUTING.md#making-a-change-step-by-step)**: work on a branch,
+  open a pull request into `dev`; the owner tries it on a test copy and releases it.
 
 ## What it does
 
@@ -42,7 +45,7 @@ Deliberately small and boring, so it's easy to understand and hard to break:
 
 | Start here | |
 |---|---|
-| [CONTRIBUTING.md](CONTRIBUTING.md) | run it locally, make a change, open a pull request |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | run it locally, then the step-by-step way to make a change: branch → pull request into `dev` → test copy → release |
 | [docs/architecture.md](docs/architecture.md) | how it works: code map, what happens on a tap, security, concurrency |
 | [docs/styleguide.html](docs/styleguide.html) | every button, card and form in all three themes (open it in a browser) |
 | [docs/database.md](docs/database.md) | every table and column, status flows, what's deleted when |
