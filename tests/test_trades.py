@@ -35,7 +35,7 @@ def test_trade_offer_shows_label_and_wish(people):
     )
     page = s.get("/aangeboden").text
     assert ">ruil<" in page and "Ruil voorstellen" in page
-    assert "Daan wil terug:" in page and "H, HG" in page
+    assert "Te ruil voor:" in page and "H, HG" in page
     assert "Overnemen" not in page  # a swap-only offer can't just be taken
     with SessionLocal() as db:
         assert db.scalars(select(Listing)).one().mode == Mode.TRADE
