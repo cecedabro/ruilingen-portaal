@@ -12,3 +12,8 @@ node_modules/
 *.egg-info/
 build/
 mockups/
+
+# load test (loadtest/README.md): its own venv, one-time login tokens, results
+loadtest/.venv/
+loadtest/users.json
+loadtest/results/
