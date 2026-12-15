@@ -20,6 +20,12 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   database NetworkPolicy; the app's ExternalSecret builds `DATABASE_URL`; the Deployment goes to
   2 replicas with RollingUpdate and a PodDisruptionBudget, without `/data`; a one-off
   `move-from-sqlite-job.yaml`. Reference copies in `deploy/homelab/` and `deploy/homelab-test/`.
+- **App icon:** new, cleaner swap arrows, teal by default (was maroon). Under Voorkeuren a
+  colleague can choose **App-icoon**: teal, rood or roze, per device (cookie `icon`). The browser
+  tab, the apple-touch-icon and the manifest follow it; the test copy stays amber (brighter now).
+  An app already on the home screen keeps its old icon (iPhone copies it when you add it, Android
+  rarely updates it): remove it and add it again. The hint in Profiel says so. (This change itself
+  has no schema change, no new secret keys and no Kubernetes manifest changes.)
 - **Postgres and two app pods:** Ruilingen now stores its data in Postgres 16 instead of a SQLite
   file, and runs as two pods that are replaced one at a time, so a release no longer takes the
   app down for a moment. For colleagues nothing changes. Under the hood:
