@@ -32,6 +32,15 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **Test favicon:** the test copy has an amber icon (same colour as its banner), so its tab
   can't be mistaken for the live app.
 - **Cards:** a bit more space between the "ruil" label and the shift-type pill.
+- **Load test (developers only, not in the image):** `tests/test_concurrency.py` races many
+  colleagues on the same shift in CI (one winner, clean Dutch messages, no 500s, no duplicates).
+  `scripts/seed_load.py` makes made-up "Load NN" users with login tokens on a local or test
+  database only (refuses the live app), and `loadtest/` has a Locust script, a one-off Kubernetes
+  Job for the test namespace and how to run it locally, through Cloudflare or in the cluster.
+- **Race fixed:** a reaction sent in the same instant that the owner confirmed someone else
+  could stay "wacht op …" forever on a shift that was already given away (and the owner got a
+  notification for it). Every change now takes SQLite's write lock before it checks anything
+  (`BEGIN IMMEDIATE` in `run_write`), so checks and writes can't interleave.
 
 ## 0.16.0 (2026-12-15)
 - **Test copy:** optional `ENVIRONMENT_LABEL` setting shows a banner on every page (empty = none).

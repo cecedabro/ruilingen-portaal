@@ -164,9 +164,12 @@ Colleagues care about order, so it's made unambiguous and enforced by the databa
   `UPDATE … WHERE status = 'open'` and the reaction with `… WHERE status = 'pending'`; if
   either affects zero rows, someone else was faster and the user gets a clear message.
 - **Invite links with a use limit** are counted the same way (`UPDATE … WHERE uses < max`).
-- **SQLite transactions:** WAL mode serialises writers; a transaction that read stale data
-  fails rather than overwriting, and `run_write` retries it on fresh data. There's a test that
-  races two threads confirming two different reactions on the same shift.
+- **SQLite transactions:** `run_write` begins every change with `BEGIN IMMEDIATE`: it takes
+  SQLite's single write lock before the service reads anything, so its checks and its writes
+  see the same data, and a second writer waits (`busy_timeout`) instead of interleaving. Readers
+  are never blocked (WAL). If the wait runs out, `run_write` retries the change from scratch. `tests/test_concurrency.py`
+  races a crowd through the real app: reacting to one shift, double taps, the owner confirming
+  every reaction at once, posting at once.
 
 This is why the app runs as **exactly one process** (one replica, one uvicorn worker): SQLite
 on a single volume, and the housekeeping loop running inside it.
@@ -221,6 +224,11 @@ Tests run against a temporary SQLite file with the real app (`TestClient`), logg
 made-up colleagues (`tests/conftest.py`). One file per area: `test_auth`, `test_listings`,
 `test_trades`, `test_board`, `test_account`, `test_admin`, `test_planning`, `test_pages`,
 `test_tidy` (housekeeping, preferences, rate limits), `test_backups`, `test_demo`,
-`test_migrations`, `test_schema_docs` and `test_styleguide`.
+`test_concurrency` (many colleagues racing for the same shift, through HTTP and threads),
+`test_load_seed`, `test_migrations`, `test_schema_docs` and `test_styleguide`.
+
+**Load test:** [`loadtest/README.md`](../loadtest/README.md): Locust with 50 simulated colleagues
+(locally, through Cloudflare against the test copy, or as a Job inside the cluster), test users
+from `scripts/seed_load.py`, and what counts as fast enough.
 CI runs lint (ruff), the tests, and `alembic check` (models and migrations agree) on every
 push and pull request.
