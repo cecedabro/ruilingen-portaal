@@ -35,7 +35,7 @@
 
 /* ---------------------------------------------------------------- base */
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scrollbar-gutter:stable}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--f-body);
   padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom,0px))}
 .wrap{max-width:720px;margin:0 auto;padding:0 16px 32px}
