@@ -60,7 +60,7 @@ def _check_date(day: date, today: date) -> None:
     if day < today:
         raise UserError("Die datum is al voorbij.")
     if day > today + timedelta(days=MAX_DAYS_AHEAD):
-        raise UserError("Zo ver vooruit kan niet.")
+        raise UserError("Die datum ligt te ver vooruit.")
 
 
 def _clean_note(note: str) -> str:
@@ -230,7 +230,7 @@ def _open_listing(db: Session, listing_id: int, today: date) -> Listing:
     if listing is None or listing.status == ListingStatus.REMOVED:
         raise UserError("Deze dienst bestaat niet meer.")
     if listing.status == ListingStatus.TAKEN:
-        raise UserError("Deze dienst is net vergeven.")
+        raise UserError("Deze dienst is net aan iemand anders gegeven.")
     if listing.date < today:
         raise UserError("Deze dienst is al voorbij.")
     return listing
@@ -263,7 +263,7 @@ def _return_shift(
         ):
             raise UserError("Kies een van je eigen aangeboden diensten.")
         if listing.kind == Kind.WANTED and own.date != listing.date:
-            raise UserError("Dit verzoek is voor één dag: kies een dienst van die dag.")
+            raise UserError("Kies een dienst van dezelfde dag.")
         return {
             "offer_listing_id": own.id,
             "offer_type": own.shift_type,
@@ -378,7 +378,7 @@ def withdraw(db: Session, user: User, reaction_id: int) -> None:
     if reaction is None or reaction.user_id != user.id:
         raise UserError("Reactie niet gevonden.")
     if reaction.status != ReactionStatus.PENDING:
-        raise UserError("Deze reactie loopt niet meer.")
+        raise UserError("Deze reactie is al afgehandeld.")
     reaction.status = ReactionStatus.WITHDRAWN
     reaction.decided_at = utcnow()
     _retract(db, reaction.listing, reaction)
@@ -389,7 +389,7 @@ def _pending_on_my_listing(db: Session, owner: User, reaction_id: int) -> Reacti
     if reaction is None or reaction.listing.user_id != owner.id:
         raise UserError("Reactie niet gevonden.")
     if reaction.status != ReactionStatus.PENDING:
-        raise UserError("Deze reactie is ingetrokken of al afgehandeld.")
+        raise UserError("Deze reactie is al ingetrokken of afgehandeld.")
     return reaction
 
 
@@ -422,7 +422,7 @@ def accept(db: Session, owner: User, reaction_id: int, *, today: date) -> Listin
         .values(status=ListingStatus.TAKEN, closed_at=now)
     ).rowcount
     if flipped != 1:
-        raise UserError("Deze dienst is net vergeven.")
+        raise UserError("Deze dienst is net aan iemand anders gegeven.")
     chosen = db.execute(
         update(Reaction)
         .where(Reaction.id == reaction.id, Reaction.status == ReactionStatus.PENDING)

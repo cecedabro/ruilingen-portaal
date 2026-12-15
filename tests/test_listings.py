@@ -107,7 +107,7 @@ def test_cannot_accept_withdrawn_reaction(people):
     r = reactions(listing.id)[0]
     n_client.post(f"/reactions/{r.id}/withdraw")
     page = d_client.post(f"/reactions/{r.id}/accept", follow_redirects=True).text
-    assert "ingetrokken of al afgehandeld" in page
+    assert "al ingetrokken of afgehandeld" in page
     with SessionLocal() as s:
         assert s.get(Listing, listing.id).status == ListingStatus.OPEN
 

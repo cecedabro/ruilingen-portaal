@@ -42,7 +42,7 @@ def _admin_count(db: Session) -> int:
 def set_admin(db: Session, target: User, make_admin: bool) -> None:
     """There must always be at least one admin, or nobody could manage the app."""
     if not make_admin and target.is_admin and _admin_count(db) <= 1:
-        raise UserError("Dit is de enige beheerder; die kan geen gewoon lid worden.")
+        raise UserError("Dit is de enige beheerder. Maak eerst iemand anders beheerder.")
     target.is_admin = make_admin
 
 

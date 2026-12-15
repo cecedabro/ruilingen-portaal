@@ -112,7 +112,7 @@
   <div class="more">
     {{ facts(l.info, l.note) }}
     {% if l.is_swap %}
-    <div class="want"><b>{{ l.user.first_name if not mine else "Jij" }} zoekt terug:</b> {{ l.want_text or "maakt niet uit" }}</div>
+    <div class="want"><b>{{ l.user.first_name if not mine else "Jij" }} wil terug:</b> {{ l.want_text or "maakt niet uit" }}</div>
     {% endif %}
 
     {% if not (mine and extra) %}
@@ -131,7 +131,7 @@
         {% if l.kind == "offer" and l.mode != "trade" %}
         <form class="inline" method="post" action="/listings/{{ l.id }}/react">
           <input type="hidden" name="next" value="{{ next }}">
-          <button class="btn {{ 'secondary' if n or l.mode == 'both' else 'primary' }}" type="submit">{{ "Reageer als " ~ (n + 1) ~ "e" if n else "Overnemen" }}</button>
+          <button class="btn {{ 'secondary' if n or l.mode == 'both' else 'primary' }}" type="submit">{{ "Reageren als " ~ (n + 1) ~ "e" if n else "Overnemen" }}</button>
         </form>
         {% endif %}
         {% if l.is_swap %}{{ proposal(l, next, "Ruil voorstellen", true, my_offers, halls, workplaces, true) }}{% endif %}
@@ -141,9 +141,9 @@
     {% endif %}
 
     {% if user.is_admin and not mine and l.status == "open" %}
-    <form class="admin-del" method="post" action="/beheer/listings/{{ l.id }}/delete" data-confirm="Deze dienst van {{ l.user.name }} verwijderen? {{ l.user.first_name }} en wie reageerde krijgen bericht.">
+    <form class="admin-del" method="post" action="/beheer/listings/{{ l.id }}/delete" data-confirm="Deze dienst van {{ l.user.name }} weghalen? {{ l.user.first_name }} en wie reageerde krijgen een melding.">
       <input type="hidden" name="next" value="{{ next }}">
-      <button class="linkish danger" type="submit">Verwijderen (beheer)</button>
+      <button class="linkish danger" type="submit">Weghalen (beheer)</button>
     </form>
     {% endif %}
     {{ extra }}

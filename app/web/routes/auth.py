@@ -94,7 +94,7 @@ def login_link_use(request: Request, token: str, next: str = Form(""), db=Depend
     user = logins.consume_login(db, token)
     if user is None:
         ratelimit.record_failure("login", ip)
-        flash(request, "Deze link is verlopen of al gebruikt. Vraag een nieuwe aan.", "error")
+        flash(request, "Deze link is verlopen of al gebruikt. Vraag een nieuwe.", "error")
         return redirect("/login")
     log_in(request, user)
     return redirect(safe_next(next, "/aangeboden"))
