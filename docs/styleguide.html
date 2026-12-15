@@ -267,9 +267,9 @@ Hoi planning, Sanne en Daan ruilen…</pre>
       <label><input type="radio" name="kind" value="offer" checked><span>Geven</span></label>
       <label><input type="radio" name="kind" value="wanted"><span>Nemen</span></label>
     </div>
-    <div class="field"><label>Datum</label><input type="date" value="2026-10-15"></div>
+    <div class="field"><label>Datum <span class="req" aria-hidden="true">*</span></label><input type="date" value="2026-10-15"></div>
     <fieldset class="field">
-      <legend>Soort</legend>
+      <legend>Soort <span class="req" aria-hidden="true">*</span></legend>
       <div class="typepick">
         <label><input type="radio" name="code" value="H"><span>H</span></label>
         <label><input type="radio" name="code" value="HG" checked><span>HG</span></label>
@@ -277,8 +277,8 @@ Hoi planning, Sanne en Daan ruilen…</pre>
       </div>
     </fieldset>
     <div class="grid2">
-      <div class="field"><label>Begin</label><input type="time" value="18:00"></div>
-      <div class="field"><label>Eind</label><input type="time" value="23:30"></div>
+      <div class="field"><label>Begin <span class="req" aria-hidden="true">*</span></label><input type="time" value="18:00"></div>
+      <div class="field"><label>Eind <span class="req" aria-hidden="true">*</span></label><input type="time" value="23:30"></div>
       <div class="field"><label>Zaal</label><select><option>Grote Zaal</option></select></div>
       <div class="field"><label>Werkplek<span class="opt">optioneel</span></label><select><option>–</option></select></div>
     </div>
@@ -287,6 +287,9 @@ Hoi planning, Sanne en Daan ruilen…</pre>
     <label class="check"><input type="checkbox" checked><span>Mail me bij een reactie</span></label>
     <label class="check"><input type="radio" name="theme" checked><span>Licht</span></label>
     <div class="copyrow"><input value="https://ruilingen.app/join/voorbeeld" readonly><button class="btn" type="button">Kopieer</button></div>
+    <p class="need">Nog nodig: datum, begintijd</p>
+    <div><button class="btn primary" type="button" aria-disabled="true">Plaatsen</button></div>
+    <p class="need is-bad">Nog nodig: datum, begintijd</p>
     <div><button class="btn primary" type="button">Plaatsen</button></div>
   </form>
 
