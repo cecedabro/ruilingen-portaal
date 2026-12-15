@@ -25,7 +25,12 @@ function init(root) {
       var html = document.documentElement;
       var secure = location.protocol === "https:" ? "; secure" : "";
       var next = NEXT[html.dataset.theme] || "dark";
-      html.dataset.theme = next;
+      // Cross-fade to the new colours where the browser can (Chrome, Safari 18+).
+      if (document.startViewTransition && !reducedMotion()) {
+        document.startViewTransition(function () { html.dataset.theme = next; });
+      } else {
+        html.dataset.theme = next;
+      }
       document.cookie = "theme=" + next + "; max-age=31536000; path=/; samesite=lax" + secure;
       btn.setAttribute("aria-label", LABEL[next]);
       btn.title = LABEL[next];
@@ -222,8 +227,32 @@ function fetchPage(url, prefetch) {
   return promise;
 }
 
+function reducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+// The marker on the current tab (the bar above it on phones, the line under it on wider
+// screens) slides over from the tab you came from. The page itself is new after a swap, so
+// this measures the old marker first and animates the new one from there.
+function currentTab() { return document.querySelector('.tabbar a[aria-current="page"]'); }
+function slideTabMarker(from) {
+  var to = currentTab();
+  if (!from || !to || reducedMotion() || !to.animate) return;
+  var a = from, b = to.getBoundingClientRect();
+  var dx = (a.left + a.width / 2) - (b.left + b.width / 2);
+  if (Math.abs(dx) < 1) return;
+  try {
+    to.animate(
+      [{ transform: "translateX(" + dx + "px) scaleX(" + (a.width / b.width) + ")" }, { transform: "none" }],
+      { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)", pseudoElement: "::before" }
+    );
+  } catch (err) { /* older browsers can't animate pseudo-elements: no slide, no harm */ }
+}
+
 function swap(html, url, push) {
   var doc = new DOMParser().parseFromString(html, "text/html");
+  var old = currentTab();
+  var from = old && old.getBoundingClientRect();
   var apply = function () {
     document.title = doc.title;
     document.body.replaceWith(doc.body);
@@ -232,6 +261,7 @@ function swap(html, url, push) {
     var target = hash && document.getElementById(hash);
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
     init(document);
+    slideTabMarker(from);
   };
   // No view transition here: the swap itself takes a few ms, an animation would only add delay.
   apply();

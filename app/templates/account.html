@@ -25,11 +25,11 @@
 <form class="form" method="post" action="/account/voorkeuren" id="voorkeuren">
   <h2>Voorkeuren</h2>
   <fieldset class="field">
-    <legend>Afgeronde ruilen in Mijn tonen</legend>
+    <legend>Ruilingen in "Mijn diensten" tonen</legend>
     {% for value, label in [("0", "Tot na de dienst"), ("7", "Nog een week na de dienst"), ("", "Tot ze vanzelf verdwijnen (na " ~ (settings.retention_days // 7) ~ " weken)")] %}
     <label class="check"><input type="radio" name="keep_deals" value="{{ value }}" {% if keep_deals == value %}checked{% endif %}><span>{{ label }}</span></label>
     {% endfor %}
-    <p class="meta">Zolang planning niet gemaild is, blijft een ruil altijd staan.</p>
+    <p class="meta">Een ruil blijft staan tot een van jullie bij de mail naar planning op <b>Verstuurd</b> heeft getikt.</p>
   </fieldset>
   <fieldset class="field">
     <legend>Gelezen meldingen wissen</legend>

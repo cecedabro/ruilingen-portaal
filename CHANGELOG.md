@@ -18,6 +18,12 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   side, using the real stylesheet. All colours now come from tokens (a few were hardcoded), radio
   buttons use the theme colour, and a lost Beheer spacing rule is back. A test keeps the
   stylesheet, the templates and the style guide in step.
+- **Smoother:** the tab marker slides to the new tab, the Geven/Nemen switch has a sliding
+  thumb, fields that appear fade in, panels (filter, shift cards) slide open where the browser
+  can (Chrome; Safari fades the contents in), chips and buttons change colour softly, and the
+  theme button cross-fades. Nothing moves for people who turned on "reduce motion".
+- **Roze:** soft pink header and a pink heart. Profiel says "Ruilingen in "Mijn diensten" tonen"
+  and explains that a swap stays until someone taps Verstuurd.
 - **Docs for newcomers:** README and CONTRIBUTING rewritten: run it locally step by step, a first
   tour, where things go, styling rules.
 - Schema change: none

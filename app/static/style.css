@@ -67,7 +67,7 @@ header.top .wrap{padding-bottom:0}
 .iconbtn .sun,.iconbtn .heart{display:none}
 [data-theme="dark"] .iconbtn .moon,[data-theme="roze"] .iconbtn .moon{display:none}
 [data-theme="dark"] .iconbtn .sun{display:block}
-[data-theme="roze"] .iconbtn .heart{display:block;fill:currentColor}
+[data-theme="roze"] .iconbtn .heart{display:block;fill:var(--accent);stroke:var(--accent)}
 .dot{position:absolute;top:2px;right:0;min-width:17px;height:17px;border-radius:9px;background:var(--swap);
   color:var(--dot-ink);font:600 11px/17px var(--f-body);text-align:center;padding:0 4px}
 
@@ -89,9 +89,8 @@ header.top .wrap{padding-bottom:0}
   body{padding-bottom:0}
   .tabbar{position:sticky;top:52px;display:flex;justify-content:center;gap:4px;border-top:0;
     border-bottom:1px solid var(--line);padding-bottom:0}
-  .tabbar a{flex-direction:row;height:44px;padding:0 14px;font-size:14px;gap:8px;border-bottom:2px solid transparent}
-  .tabbar a[aria-current="page"]{border-bottom-color:var(--accent)}
-  .tabbar a[aria-current="page"]::before{display:none}
+  .tabbar a{flex-direction:row;height:44px;padding:0 14px;font-size:14px;gap:8px}
+  .tabbar a[aria-current="page"]::before{top:auto;bottom:0;left:14px;right:14px;height:2px;border-radius:2px 2px 0 0}
   .tabbar svg{width:18px;height:18px;padding:0;background:none !important}
   .tabbar b{position:static}
 }
@@ -212,11 +211,19 @@ input[type=radio]{accent-color:var(--accent)}
 .typepick input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 
 /* segmented control (Weggeven / Zoeken, Lid / Beheerder) */
-.seg{display:flex;background:var(--surface-2);border-radius:10px;padding:3px}
+.seg{position:relative;isolation:isolate;display:flex;background:var(--surface-2);border-radius:10px;padding:3px}
 .seg label{flex:1;cursor:pointer}
 .seg input{position:absolute;opacity:0;width:1px;height:1px}
 .seg span{display:block;text-align:center;border-radius:var(--r-sm);padding:8px 10px;font-weight:600;font-size:14px;color:var(--muted)}
-.seg input:checked+span{background:var(--surface);color:var(--accent);box-shadow:var(--shadow-sm)}
+.seg input:checked+span{color:var(--accent)}
+/* The white thumb under the chosen option; it slides when the choice changes. Two options. */
+.seg::before{content:"";position:absolute;z-index:-1;top:3px;bottom:3px;left:3px;width:calc(50% - 3px);
+  border-radius:var(--r-sm);background:var(--surface);box-shadow:var(--shadow-sm)}
+.seg:has(label:nth-child(2) input:checked)::before{transform:translateX(100%)}
+@supports not selector(:has(*)){
+  .seg::before{display:none}
+  .seg input:checked+span{background:var(--surface);box-shadow:var(--shadow-sm)}
+}
 .seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
 .form[data-kind="offer"] .only-wanted,.form[data-kind="wanted"] .only-offer{display:none}
 [data-source="own"] .only-typed,[data-source="typed"] .only-own{display:none}
@@ -361,7 +368,7 @@ header.top{view-transition-name:header}
 [data-theme="roze"]{
   --bg:#fffbfa; --surface:#fff; --surface-2:#fcf6f8; --surface-3:#f6e9ee; --line:#f1e2e8;
   --ink:#2a2326; --ink-2:#4a4045; --muted:#766a71;
-  --nav:#fffbfa; --nav-ink:#2a2326;
+  --nav:#f9e1ea; --nav-ink:#2a2326;
   --accent:#a8506d; --accent-ink:#fff; --accent-soft:#fbeaf0; --accent-line:#f0d0db; --tint-ink:#8e3c5a;
   --ok:#8e3c5a; --ok-bg:#f9e4ec; --warn:#85561a; --warn-bg:#fbf1dc; --bad:#a3352e; --bad-bg:#fde4e1;
   --swap:#e8b04f; --swap-ink:#7a4c00; --swap-bg:#fff7e8;
@@ -415,3 +422,31 @@ body.sg{padding-bottom:0;background:var(--surface-2)}
 .sg-swatch.accent-soft i{background:var(--accent-soft)} .sg-swatch.ok i{background:var(--ok)}
 .sg-swatch.warn i{background:var(--warn)} .sg-swatch.bad i{background:var(--bad)}
 .sg-swatch.swap i{background:var(--swap)}
+
+/* ---------------------------------------------------------------- motion
+   Short and subtle, and only for people who haven't asked their phone for less motion.
+   app.js slides the tab marker from the old tab to the new one (it can't be done in CSS,
+   because a tab switch swaps the whole page). */
+@media (prefers-reduced-motion:no-preference){
+  .btn,.typepick span,.week span,.chip,.status,.tabbar a,.seg span,select,input,textarea{
+    transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}
+  .btn:active{transition-duration:.05s}
+  .seg::before{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+  .tabbar a[aria-current="page"] svg{animation:pill-in .25s ease-out}
+  .flash,.newhere{animation:reveal .25s ease-out}
+  /* Geven / Nemen and the other in-place switches: the fields that appear fade in. */
+  .form :is(.only-offer,.only-wanted,.only-trade,.only-own,.only-typed){animation:reveal .2s ease-out}
+  /* Opening a <details> (filter, shift card, forms): browsers that can animate to "auto"
+     height slide it open and shut; the others (Safari for now) fade the contents in. */
+  @supports (interpolate-size:allow-keywords){
+    :root{interpolate-size:allow-keywords}
+    details::details-content{block-size:0;overflow-y:clip;
+      transition:block-size .25s cubic-bezier(.2,.8,.2,1),content-visibility .25s allow-discrete}
+    details[open]::details-content{block-size:auto}
+  }
+  @supports not (interpolate-size:allow-keywords){
+    details[open]>:not(summary){animation:reveal .22s ease-out}
+  }
+}
+@keyframes reveal{from{opacity:0;transform:translateY(-4px)}}
+@keyframes pill-in{from{background-color:transparent}}
