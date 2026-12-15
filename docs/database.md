@@ -18,18 +18,23 @@ Conventions:
 ## Tables
 
 ```mermaid
-flowchart LR
-    users -->|has many| listings
-    users -->|has many| reactions
-    users -->|has many| notifications
-    users -->|has many| hidden_deals
-    users -->|has many| login_tokens
-    users -->|"created_by"| invite_links
-    listings -->|has many| reactions
-    listings -->|"mail_sent_by"| users
-    hidden_deals -->|hides| listings
-    app_settings["app_settings<br/>(key/value, no relations)"]
+erDiagram
+    users ||--o{ listings : posts
+    users ||--o{ reactions : makes
+    users ||--o{ notifications : receives
+    users ||--o{ hidden_deals : hides
+    users ||--o{ login_tokens : has
+    users |o--o{ invite_links : created_by
+    users |o--o{ listings : mail_sent_by
+    listings ||--o{ reactions : gets
+    listings ||--o{ hidden_deals : "hidden in"
+    app_settings {
+        text key
+        text value
+    }
 ```
+
+`app_settings` is key/value with no relations.
 
 Full column-level diagram: [erd.md](erd.md).
 
