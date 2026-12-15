@@ -23,8 +23,10 @@ Commands below assume `kubectl --context homelab`, and
 
 ## 2. A release broke something
 
-Roll forward to the old code: `git revert <commit>`, add a CHANGELOG entry, tag a new patch
-version (`vX.Y.Z+1`). Flux deploys it like any release. Don't move or delete existing tags.
+Roll forward to the old code as a hotfix: a branch from `main` with `git revert <commit>` and a
+CHANGELOG entry, a pull request into `main`, then tag a new patch version (`vX.Y.Z+1`) on `main`.
+Flux deploys it like any release. Afterwards bring `main` back into `dev` (see
+[deploy/README.md](../deploy/README.md#hotfix)). Don't move or delete existing tags.
 
 If the broken release had a **schema change**, the old code can't run on the new schema: restore
 the `ruilingen-…-voor-migratie.db` copy the pod made just before migrating (section 3, then

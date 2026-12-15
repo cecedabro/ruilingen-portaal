@@ -24,6 +24,11 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   theme button cross-fades. Nothing moves for people who turned on "reduce motion".
 - **Roze:** soft pink header and a pink heart. Profiel says "Ruilingen in "Mijn diensten" tonen"
   and explains that a swap stays until someone taps Verstuurd.
+- **dev and main:** pull requests now go to `dev`, which deploys to test.ruilingen.app
+  automatically. `main` is what's live: a release merges `dev` into `main`, and a `vX.Y.Z` tag on
+  `main` deploys production (CI refuses tags elsewhere). Library versions are pinned in
+  `requirements.lock`, so production gets exactly what test ran. Release and hotfix steps are in
+  `deploy/README.md`.
 - **Docs for newcomers:** README and CONTRIBUTING rewritten: run it locally step by step, a first
   tour, where things go, styling rules.
 - Schema change: none

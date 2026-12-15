@@ -7,7 +7,7 @@ secrets, and no mail. A banner on every page says "Testomgeving" (`ENVIRONMENT_L
 |  | production | test |
 |---|---|---|
 | URL | ruilingen.app | test.ruilingen.app (Cloudflare Access: only the owner) |
-| Image | release tags `X.Y.Z` only | every push to `main` (`main-<timestamp>-<sha>`) |
+| Image | release tags `X.Y.Z` on `main` | every push to `dev` (`dev-<timestamp>-<sha>`) |
 | Namespace / Secret | `ruilingen` / `ruilingen-app` | `ruilingen-test` / `ruilingen-test-app` |
 | OpenBao | `ruilingen/app` | `ruilingen/test` (own `SESSION_SECRET`) |
 | Backups | Longhorn daily + in-app hourly | none needed |
@@ -19,7 +19,7 @@ As with `deploy/homelab/`, these files are **only a reference copy**; the live o
 ## Files
 - `apps/ruilingen-test/` namespace, PVC, ExternalSecret, Deployment + Service
 - `apps/network-policies/ruilingen-test.yaml` same ingress rules as production
-- `apps/flux/ruilingen-test-image-policy.yaml` follow `main` builds
+- `apps/flux/ruilingen-test-image-policy.yaml` follow `dev` builds
 
 ## Setup (done in the homelab repo and Cloudflare)
 1. OpenBao `ruilingen/test`: `SESSION_SECRET` (new random, never production's) and
@@ -33,6 +33,7 @@ As with `deploy/homelab/`, these files are **only a reference copy**; the live o
    and `... demo-seed`.
 
 ## Using it
-Push to `main`, wait ~5 minutes, try it on test, then tag the release for production.
+Merge a pull request into `dev`, wait ~5 minutes, try it on test. When it's good, release it:
+merge `dev` into `main` and tag `main` (see [`../README.md`](../README.md#releasing)).
 To start over: delete the PVC data (or `kubectl -n ruilingen-test rollout restart` after
 removing `/data/ruilingen.db`). Nothing on test matters.

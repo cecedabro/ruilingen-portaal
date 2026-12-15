@@ -22,8 +22,14 @@ Conventions and merge rules: CONTRIBUTING.md.
 ```
 
 ## Deployment (live at https://ruilingen.app)
-- **Release-only:** a `vX.Y.Z` tag → image `X.Y.Z` → Flux image automation in cecedabro/homelab
-  deploys it. Pushes to `main` build images but don't deploy. Keep the `{{version}}` tag in CI.
+- **Branches:** work lands on `dev` (default branch, PRs target it); every push to `dev` builds a
+  `dev-<ts>-<sha>` image that Flux deploys to test.ruilingen.app. `main` is what's live.
+- **Release-only:** merge `dev` into `main` (release PR, merge commit, never squash), then a
+  `vX.Y.Z` tag on `main` → image `X.Y.Z` → Flux image automation in cecedabro/homelab deploys it.
+  Pushes to `main` build nothing; CI refuses a tag that isn't on `main`. Keep the `{{version}}`
+  tag in CI. Hotfix: PR into `main`, tag, then merge `main` back into `dev`.
+- **Dependencies:** pinned in `requirements.lock` (the image installs it); regenerate with
+  `uv pip compile pyproject.toml --universal --python-version 3.13 --no-header -o requirements.lock`.
 - Live manifests live in cecedabro/homelab (`apps/ruilingen/`); `deploy/homelab/` is a reference
   copy. The image line there carries `# {"$imagepolicy": "flux-system:ruilingen"}`; keep it.
 - Every release gets a CHANGELOG entry stating **schema change / new secret keys / manifest

@@ -1,7 +1,7 @@
 # Contributing
 
 Thanks for wanting to help! Ruilingen is a small app used by real colleagues, so every change
-goes through the owner: **only @cecedabro merges to `main` and makes releases.** You can still
+goes through the owner: **only @cecedabro merges pull requests and makes releases.** You can still
 change anything you like on your own computer, and propose it with a pull request.
 
 By contributing you agree that your contribution is released under the project's
@@ -125,16 +125,25 @@ because the security policy blocks inline styles.
    .venv/bin/ruff check . && .venv/bin/ruff format .   # lint + format
    .venv/bin/pytest -q                                 # tests
    ```
-3. **Open a pull request** against `main` and say what you changed and why. Screenshots help
+3. **Open a pull request** against `dev` (the default branch) and say what you changed and why. Screenshots help
    for anything visible. CI runs lint, tests and a migration check. CI from first-time
    contributors waits for the owner's approval before it runs.
 4. **Review:** the owner reviews every pull request (`.github/CODEOWNERS`). A pull request can
    only be merged with their approval and green CI.
-5. **Release:** merging does **not** change the live app. Only a release tag `vX.Y.Z`, pushed by
-   the owner, does that (see [deploy/README.md](deploy/README.md)).
+5. **Test, then release:** a merge into `dev` goes to the test copy (test.ruilingen.app, owner
+   only) within a few minutes. The live app only changes when the owner releases: `dev` is merged
+   into `main` and `main` gets a `vX.Y.Z` tag (see [deploy/README.md](deploy/README.md#releasing)).
+
+```
+your branch ──PR──► dev ──► test.ruilingen.app
+                     └──release PR──► main ──tag vX.Y.Z──► ruilingen.app
+```
 
 Good to know:
 - New behaviour gets a test.
+- Changed a dependency in `pyproject.toml`? Regenerate the lock file:
+  `uv pip compile pyproject.toml --universal --python-version 3.13 --no-header -o requirements.lock`
+  (CI checks it; the image installs exactly what's in the lock file).
 - A database change needs a migration, regenerated schema docs (`python -m scripts.dump_schema`)
   and a note in `CHANGELOG.md`.
 - Screen text is Dutch. Code, comments and docs are English.

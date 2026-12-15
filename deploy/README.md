@@ -22,23 +22,45 @@ Flux ImageUpdateAutomation commits the new tag to cecedabro/homelab (author: flu
 namespace ruilingen: pod recreated → migrations run → app starts
 ```
 
-- **Deploys are release-only.** Pushes to `main` build images (`main-<timestamp>-<sha>`,
-  `main`, `sha-<sha>`) but do **not** deploy. Only a full `X.Y.Z` image tag does.
+- **Deploys are release-only.** Production only takes a full `X.Y.Z` image, built from a
+  `vX.Y.Z` tag on `main`. Pushes to `dev` build `dev-<timestamp>-<sha>` images for the test copy;
+  pushes to `main` build nothing.
 - Expect the new version live within ~5–10 minutes of the image appearing.
 - Renovate is disabled for this image; Flux image automation does the bump.
 - Flux config: `homelab/apps/flux/image-automation.yaml`.
 
+### Branches
+| Branch | What it is | Deploys to |
+|---|---|---|
+| `dev` (default) | where pull requests land; may be unfinished | test.ruilingen.app, automatically on every push |
+| `main` | what's live, or about to be | nothing by itself; a `vX.Y.Z` tag on it goes to ruilingen.app |
+
+Both are protected the same way: pull request, the owner's review, green CI.
+
 ### Releasing
-1. Make sure `main` is green in CI.
-2. Write the release notes in [`CHANGELOG.md`](../CHANGELOG.md). Call out explicitly:
+1. **Try it on test.** Everything on `dev` should have been on test.ruilingen.app for a while.
+2. **Release notes.** On `dev`, move the "Unreleased" part of [`CHANGELOG.md`](../CHANGELOG.md)
+   under the new version and date. Call out explicitly:
    - **schema change** (rollback then needs a database restore, see below)
    - **new secret key** (must be in OpenBao *before* the release, see below)
    - **manifest change** (new env var, port, probe, volume, ...)
-3. Tag and push:
+3. **Release pull request** from `dev` into `main`, titled "Release 0.16.0", with the changelog
+   entry as description. Merge it with a **merge commit** (not squash or rebase), so `dev` and
+   `main` keep the same history.
    ```bash
-   git tag v0.3.0 && git push origin v0.3.0
+   gh pr create --base main --head dev --title "Release 0.16.0" --body-file <(…changelog entry…)
+   gh pr merge --merge
    ```
-4. Check: `kubectl -n ruilingen get pods` and https://ruilingen.app/healthz → `ok`.
+4. **Tag `main`** and push the tag (CI refuses a tag that isn't on `main`):
+   ```bash
+   git switch main && git pull && git tag v0.16.0 && git push origin v0.16.0
+   ```
+5. **Check:** `kubectl -n ruilingen get pods` and https://ruilingen.app/healthz → `ok`.
+
+### Hotfix
+Something live is broken and `dev` has unfinished work: branch from `main`, pull request into
+`main`, tag a patch version (`v0.16.1`). Then bring it back to `dev`
+(`gh pr create --base dev --head main`, merge commit). CI warns on `main` until `dev` has it.
 
 ### Rollback
 Pin the previous tag in `homelab/apps/ruilingen/deployment.yaml` (and suspend the
@@ -48,8 +70,8 @@ Longhorn backup (nightly, 7 kept) taken before it. The [changelog](../CHANGELOG.
 releases changed the schema.
 
 ## Test copy
-A throwaway copy at https://test.ruilingen.app follows every push to `main`; see
-[`homelab-test/README.md`](homelab-test/README.md). Try changes there before tagging a release.
+A throwaway copy at https://test.ruilingen.app follows every push to `dev`; see
+[`homelab-test/README.md`](homelab-test/README.md). Try changes there before releasing.
 
 ## Runtime contract
 Things the cluster relies on. Changing any of them is a manifest change.

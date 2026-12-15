@@ -7,9 +7,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATABASE_URL=sqlite:////data/ruilingen.db
 
 WORKDIR /srv
-# Dependencies first, so code changes don't reinstall them.
-COPY pyproject.toml ./
-RUN pip install $(python -c "import tomllib; print(' '.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))")
+# Dependencies first, so code changes don't reinstall them. requirements.lock pins every library
+# (also the indirect ones), so the image that goes live has exactly the versions test had.
+COPY requirements.lock ./
+RUN pip install -r requirements.lock
 
 COPY app ./app
 COPY migrations ./migrations

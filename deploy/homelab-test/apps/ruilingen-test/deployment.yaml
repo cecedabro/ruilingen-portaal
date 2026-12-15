@@ -1,6 +1,6 @@
 # TEST copy of Ruilingen at https://test.ruilingen.app (behind Cloudflare Access), for trying changes
 # before they are released. Same image, same settings as production, but its own namespace,
-# database and secrets. Follows every push to main (image tag main-<timestamp>-<sha>), while
+# database and secrets. Follows every push to the dev branch (image tag dev-<timestamp>-<sha>), while
 # production only follows release tags. Keep the $imagepolicy marker on the image line.
 apiVersion: apps/v1
 kind: Deployment
@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ruilingen
-          image: ghcr.io/cecedabro/ruilingen-portaal:main # {"$imagepolicy": "flux-system:ruilingen-test"}
+          image: ghcr.io/cecedabro/ruilingen-portaal:dev # {"$imagepolicy": "flux-system:ruilingen-test"}
           ports:
             - name: http
               containerPort: 8000

@@ -1,5 +1,5 @@
 # Reference for homelab/apps/flux/. Mirrors the production ImageRepository/ImagePolicy for
-# ruilingen, but follows the MAIN builds (tag main-<YYYYMMDDHHmmss>-<sha>) instead of releases.
+# ruilingen, but follows the DEV branch builds (tag dev-<YYYYMMDDHHmmss>-<sha>) instead of releases.
 # Reuse the existing ImageRepository "ruilingen" (same image); only the policy is new.
 # ADAPT to how the existing image-automation.yaml is written (names, namespace, git settings):
 # ImageUpdateAutomation must also be allowed to commit apps/ruilingen-test/deployment.yaml.
@@ -12,7 +12,7 @@ spec:
   imageRepositoryRef:
     name: ruilingen
   filterTags:
-    pattern: '^main-(?P<ts>[0-9]{14})-[a-f0-9]+$'
+    pattern: '^dev-(?P<ts>[0-9]{14})-[a-f0-9]+$'
     extract: '$ts'
   policy:
     numerical:

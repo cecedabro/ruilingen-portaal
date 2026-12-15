@@ -1,14 +1,16 @@
-# Tests on every push/PR. On main and on version tags it also builds the image and pushes it to
-# ghcr.io/cecedabro/ruilingen-portaal:
-#   push to main  -> :main, :sha-<short>, :main-<YYYYMMDDHHmmss>-<short>   (built, NOT deployed)
-#   tag v1.2.3    -> :1.2.3, :1.2, :latest
-# The homelab's Flux image automation deploys the newest full X.Y.Z tag (see deploy/README.md),
-# so keep the {{version}} tag below.
+# Branches and what they deploy (see deploy/README.md):
+#   pull request         -> tests only
+#   push to dev          -> tests, then image :dev, :sha-<short>, :dev-<YYYYMMDDHHmmss>-<short>
+#                           Flux deploys the newest dev-… image to test.ruilingen.app
+#   push to main         -> tests only (main = what is released or about to be)
+#   tag vX.Y.Z on main   -> tests, then image :X.Y.Z, :X.Y, :latest
+#                           Flux deploys the newest X.Y.Z image to ruilingen.app
+# Keep the {{version}} tag below: production's ImagePolicy depends on it.
 name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [dev, main]
     tags: ["v*"]
   pull_request:
 
@@ -24,7 +26,16 @@ jobs:
         with:
           python-version: "3.13"
           cache: pip
-      - run: pip install -e '.[dev]'
+      - name: Install the locked versions (the same ones the image gets)
+        run: pip install -r requirements.lock && pip install -e '.[dev]'
+      - name: requirements.lock matches pyproject.toml
+        run: |
+          pip install uv
+          uv pip compile pyproject.toml --universal --python-version 3.13 --no-header -q -o /tmp/check.lock
+          diff -u requirements.lock /tmp/check.lock || {
+            echo "::error::requirements.lock is out of date. Run: uv pip compile pyproject.toml --universal --python-version 3.13 --no-header -o requirements.lock"
+            exit 1
+          }
       - run: ruff check . && ruff format --check .
       - run: pytest -q
       - name: Migrations match the models
@@ -34,13 +45,22 @@ jobs:
 
   image:
     needs: test
-    if: github.event_name == 'push'
+    # Only dev (for the test copy) and release tags (for production) get an image.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/dev' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v5
+      - name: A release tag must point at a commit on main
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || {
+            echo "::error::$GITHUB_REF_NAME is not on main. Release by merging dev into main first, then tag main."
+            exit 1
+          }
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -54,7 +74,7 @@ jobs:
           tags: |
             type=ref,event=branch
             type=sha,prefix=sha-
-            type=raw,value=main-{{date 'YYYYMMDDHHmmss'}}-{{sha}},enable={{is_default_branch}}
+            type=raw,value=dev-{{date 'YYYYMMDDHHmmss'}}-{{sha}},enable=${{ github.ref == 'refs/heads/dev' }}
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
       - uses: docker/build-push-action@v6
@@ -66,3 +86,23 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # After a hotfix straight on main, dev must get it too, or the next release undoes it.
+  main-in-dev:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Is everything on main also on dev?
+        run: |
+          missing=$(git log --no-merges --oneline origin/dev..origin/main)
+          if [ -n "$missing" ]; then
+            {
+              echo "### main has commits that dev doesn't"
+              echo '```'; echo "$missing"; echo '```'
+              echo "Bring them over: \`gh pr create --base dev --head main --title 'main into dev'\` (merge it with a merge commit)."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning::main has commits that dev doesn't; open a PR main -> dev (see the job summary)."
+          fi
