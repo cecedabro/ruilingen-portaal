@@ -134,7 +134,9 @@ def usable_link(db: Session, code: str) -> InviteLink | None:
 
 
 def join(db: Session, code: str, name: str) -> User:
-    """Create an account through an invite link. Only a (unique) name is asked."""
+    """Create an account through an invite link. Only a (unique) name is asked. Run it
+    through `run_write`: two people joining with the same name at the same moment then can't
+    both pass the name check."""
     link = usable_link(db, code)
     if link is None:
         raise UserError("Deze link werkt niet meer. Vraag een nieuwe in de groepsapp.")
@@ -148,8 +150,6 @@ def join(db: Session, code: str, name: str) -> User:
         .values(uses=InviteLink.uses + 1)
     ).rowcount
     if counted != 1:
-        db.rollback()
         raise UserError("Deze link is net vol geraakt. Vraag een nieuwe in de groepsapp.")
     db.add(user)
-    db.commit()
     return user

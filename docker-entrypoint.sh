@@ -1,12 +1,11 @@
 #!/bin/sh
 set -e
-# A copy of the database before a schema change (skipped when there's nothing to migrate), so
-# a rollback can restore the exact state from before the release. A failed copy doesn't stop
-# the start: the hourly copies are still there.
-python -m app.cli backup-before-migration || echo "backup before migration failed" >&2
-# Migrate the SQLite file before starting. There is only ever one replica, so no race.
+# Bring the database schema up to date before starting. With two pods starting at once, the
+# second waits for the first (a Postgres advisory lock in migrations/env.py) and then finds
+# nothing left to do. A rolling deploy briefly runs the old release next to the new one, so
+# every migration must also work for the previous release (docs/architecture.md).
 alembic upgrade head
-# One worker: SQLite + the in-process cleanup loop expect a single process.
+# One worker per pod; production runs two pods.
 # --proxy-headers: trust X-Forwarded-Proto/For from cloudflared (only reachable in-cluster).
 exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 \
   --proxy-headers --forwarded-allow-ips='*' --no-server-header "$@"

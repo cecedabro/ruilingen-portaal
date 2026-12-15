@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse
 from app.db import get_db
 from app.services import invites, logins, ratelimit
 from app.services.errors import UserError
+from app.services.transaction import run_write
 from app.web.responses import flash, redirect, render, safe_next
 from app.web.session import current_user, log_in, log_out
 
@@ -49,13 +50,13 @@ def join_form(request: Request, code: str, user=Depends(current_user), db=Depend
 def join_submit(request: Request, code: str, name: str = Form(""), db=Depends(get_db)):
     ip = _ip(request)
     try:
-        ratelimit.check("join", ip)
-        user = invites.join(db, code, name)
+        ratelimit.check(db, "join", ip)
+        user = run_write(db, invites.join, code, name)
     except UserError as e:
         db.rollback()
         dead = invites.usable_link(db, code) is None
         if dead and not str(e).startswith("Te veel"):  # a wrong code, not a taken name
-            ratelimit.record_failure("join", ip)
+            ratelimit.record_failure(db, "join", ip)
         # A dead link already says so on the page; only the slow-down needs its own message.
         shown = str(e) if not dead or str(e).startswith("Te veel") else ""
         return _join_page(request, db, code, name, shown, status_code=422)
@@ -87,13 +88,13 @@ def login_link(request: Request, token: str, next: str | None = None, db=Depends
 def login_link_use(request: Request, token: str, next: str = Form(""), db=Depends(get_db)):
     ip = _ip(request)
     try:
-        ratelimit.check("login", ip)
+        ratelimit.check(db, "login", ip)
     except UserError as e:
         flash(request, str(e), "error")
         return redirect("/login")
     user = logins.consume_login(db, token)
     if user is None:
-        ratelimit.record_failure("login", ip)
+        ratelimit.record_failure(db, "login", ip)
         flash(request, "Deze link is verlopen of al gebruikt. Vraag een nieuwe.", "error")
         return redirect("/login")
     log_in(request, user)

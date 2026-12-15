@@ -9,16 +9,20 @@ secrets, and no mail. A banner on every page says "Testomgeving" (`ENVIRONMENT_L
 | URL | ruilingen.app | test.ruilingen.app (Cloudflare Access: allow list of emails) |
 | Image | release tags `X.Y.Z` on `main` | every push to `dev` (`dev-<timestamp>-<sha>`) |
 | Namespace / Secret | `ruilingen` / `ruilingen-app` | `ruilingen-test` / `ruilingen-test-app` |
-| OpenBao | `ruilingen/app` | `ruilingen/test` (own `SESSION_SECRET`) |
-| Backups | Longhorn daily + in-app hourly | none needed |
+| OpenBao | `ruilingen/app`, `ruilingen/db` | `ruilingen/test` (own `SESSION_SECRET`), `ruilingen/test-db` |
+| Database | `ruilingen-db` (Postgres 16, 5Gi) | `ruilingen-test-db` (Postgres 16, 2Gi) |
+| Backups | hourly `pg_dump` + Longhorn daily | none needed |
 | Data | real | made up (`python -m app.cli demo-seed`) |
 
 As with `deploy/homelab/`, these files are **only a reference copy**; the live ones go in
 `cecedabro/homelab`.
 
 ## Files
-- `apps/ruilingen-test/` namespace, PVC, ExternalSecret, Deployment + Service
-- `apps/network-policies/ruilingen-test.yaml` same ingress rules as production
+- `apps/ruilingen-test/` namespace, Postgres (`postgres.yaml`, `externalsecret-db.yaml`), the
+  app's ExternalSecret (builds `DATABASE_URL`), Deployment + Service + PodDisruptionBudget, the
+  old SQLite PVC and the one-off `move-from-sqlite-job.yaml` (both only until the switch)
+- `apps/network-policies/ruilingen-test.yaml` same ingress rules as production; the database only
+  accepts the app pods and `ruilingen-db-client=true` jobs
 - `apps/flux/ruilingen-test-image-policy.yaml` follow `dev` builds
 
 ## How the live copy differs from these files
@@ -31,7 +35,7 @@ The Homelab session set this up in `cecedabro/homelab`; three things there diffe
   in a file of its own. It reuses the ImageRepository `ruilingen` and picks the newest
   `^dev-(?P<ts>[0-9]{14})-[a-f0-9]+$` tag by timestamp.
   `apps/flux/ruilingen-test-image-policy.yaml` here is only the same policy shown on its own.
-- **Backups:** the PVC manifest is the same, but the Longhorn volume behind it carries the label
+- **Backups:** the PVCs are the same as production's, but the Longhorn volumes behind them carry the label
   `recurring-job-group.longhorn.io/metrics=enabled` and not `.../default`. So it gets the weekly
   filesystem trim but not the `daily-backup` job (group `default`). That label is set on the
   Longhorn `Volume` object, not in git: a recreated PVC gets a new volume in the default
@@ -39,7 +43,8 @@ The Homelab session set this up in `cecedabro/homelab`; three things there diffe
 
 ## Setup (done in the homelab repo and Cloudflare)
 1. OpenBao `ruilingen/test`: `SESSION_SECRET` (new random, never production's) and
-   `PLANNING_EMAIL` (made up, e.g. `planning@voorbeeld.nl`).
+   `PLANNING_EMAIL` (made up, e.g. `planning@voorbeeld.nl`); `ruilingen/test-db`:
+   `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD` (hex, so it fits in a URL).
 2. Copy `apps/ruilingen-test/` and the network policy into the homelab repo; add the ImagePolicy
    to `apps/flux/image-automation.yaml` and let the existing ImageUpdateAutomation also update
    `apps/ruilingen-test/deployment.yaml`. Move the Longhorn volume out of the `default` group
@@ -64,5 +69,10 @@ contributors need.
 ## Using it
 Merge a pull request into `dev`, wait ~5 minutes, try it on test. When it's good, release it:
 merge `dev` into `main` and tag `main` (see [`../README.md`](../README.md#releasing)).
-To start over: delete the PVC data (or `kubectl -n ruilingen-test rollout restart` after
-removing `/data/ruilingen.db`). Nothing on test matters.
+To start over: empty the database and let the app recreate the tables:
+```bash
+kubectl -n ruilingen-test exec ruilingen-test-db-0 -- sh -c \
+  'psql -U "$POSTGRES_USER" "$POSTGRES_DB" -c "drop schema public cascade; create schema public;"'
+kubectl -n ruilingen-test rollout restart deploy/ruilingen-test
+```
+Nothing on test matters.

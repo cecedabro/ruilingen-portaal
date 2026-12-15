@@ -1,4 +1,6 @@
-# Throwaway test database. Deliberately NOT in the Longhorn backup group: nothing here is worth keeping.
+# The OLD SQLite test database, from before Postgres. Deliberately NOT in the Longhorn backup group: nothing here is worth keeping.
+# Only mounted by move-from-sqlite-job.yaml (read-only), and the way back if the switch to
+# Postgres goes wrong. Delete it (this file and the PVC) two weeks after the switch.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:

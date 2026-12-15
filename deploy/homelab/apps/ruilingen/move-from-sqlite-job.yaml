@@ -1,0 +1,55 @@
+# ONE-OFF: copy the old SQLite database into Postgres (production). Not part of the regular
+# manifests: apply it by hand during the switch (deploy/README.md, "Switching to Postgres"), with
+# the app scaled to 0 so the old volume is free. It creates the schema, copies every table in one
+# transaction, compares the row counts and refuses if Postgres already has data. The SQLite file
+# is mounted read-only, so it stays the way back. Label ruilingen-db-client=true lets it reach the
+# database (db-ingress NetworkPolicy); not app=ruilingen, or the Service would send visitors to it.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ruilingen-move-from-sqlite
+  namespace: ruilingen
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        ruilingen-db-client: "true"
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: move
+          image: ghcr.io/cecedabro/ruilingen-portaal:X.Y.Z  # the release that brings Postgres
+          command: ["sh", "-c"]
+          args:
+            - alembic upgrade head && python -m app.cli migrate-from-sqlite /old/ruilingen.db
+          envFrom:
+            - secretRef:
+                name: ruilingen-app
+          volumeMounts:
+            - name: old
+              mountPath: /old
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: old
+          persistentVolumeClaim:
+            claimName: ruilingen-data
+            readOnly: true
+        - name: tmp
+          emptyDir: {}

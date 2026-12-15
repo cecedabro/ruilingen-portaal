@@ -1,7 +1,7 @@
 from logging.config import fileConfig
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, func, pool, select
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -18,7 +18,7 @@ if config.config_file_name is not None:
 # target_metadata = mymodel.Base.metadata
 from app import models  # noqa: E402,F401  (registers the tables)
 from app.config import get_settings  # noqa: E402
-from app.db import Base  # noqa: E402
+from app.db import MIGRATIONS_LOCK, Base  # noqa: E402
 
 target_metadata = Base.metadata
 config.set_main_option("sqlalchemy.url", get_settings().database_url)
@@ -46,7 +46,6 @@ def run_migrations_offline() -> None:
         url=url,
         target_metadata=target_metadata,
         literal_binds=True,
-        render_as_batch=True,
         dialect_opts={"paramstyle": "named"},
     )
 
@@ -68,17 +67,13 @@ def run_migrations_online() -> None:
     )
 
     with connectable.connect() as connection:
-        # Batch mode rebuilds a table by copy + DROP + rename. With foreign keys on, that DROP
-        # would cascade-delete every row pointing at it (e.g. all listings when rebuilding
-        # users). Keep them off during migrations.
-        # The commit ends SQLAlchemy's implicit transaction: otherwise Alembic thinks it's
-        # already inside one, never commits, and the migration is silently rolled back.
-        if connection.dialect.name == "sqlite":
-            connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
-            connection.commit()
-        context.configure(
-            connection=connection, target_metadata=target_metadata, render_as_batch=True
-        )
+        # Two app pods start at once in a rolling deploy: the second waits here until the
+        # first has migrated, then finds nothing left to do. The lock is held until this
+        # connection closes. The commit ends SQLAlchemy's implicit transaction: otherwise
+        # Alembic thinks it's already inside one, never commits, and the migration is rolled back.
+        connection.execute(select(func.pg_advisory_lock(MIGRATIONS_LOCK)))
+        connection.commit()
+        context.configure(connection=connection, target_metadata=target_metadata)
 
         with context.begin_transaction():
             context.run_migrations()

@@ -1,13 +1,14 @@
 """Safe writes and the notification outbox.
 
-Concurrency: SQLite allows one writer at a time. `run_write` starts every change with
-`BEGIN IMMEDIATE`, which takes that write lock *before* the service reads anything, so a
-change's checks ("is this shift still open?") and its writes see the same data: two writes
-never interleave. A second writer waits for the lock (busy_timeout, see db.py); readers are
-never blocked (WAL). If the wait runs out, SQLite says "database is locked" and the change is
-retried from scratch. Without the early lock, Python's sqlite3 only begins the transaction at
-the first INSERT/UPDATE, and a reaction could land on a shift given away a moment earlier
-(tests/test_concurrency.py). The conditional UPDATEs in listings.accept stay as a second guard.
+Concurrency: `run_write` runs every change in a SERIALIZABLE transaction, so a change's checks
+("is this shift still open?") and its writes see the same data, as if changes ran one after
+the other. When two changes overlap in a way that could break that (a reaction sent while the
+owner gives the shift to someone else), Postgres cancels one of them with a serialization
+failure, and `run_write` runs it again from scratch on fresh data; it then sees the new state
+and the user gets the normal message ("Deze dienst is net aan iemand anders gegeven.").
+Plain page loads don't use it: they read in Postgres's default READ COMMITTED and are never
+cancelled. tests/test_concurrency.py races a crowd through the real app to prove this. The
+conditional UPDATEs in listings.accept stay as a second guard.
 
 Outbox: services call `notify()` while they change data. The in-app notification is part of
 the same transaction; the optional email is only queued on the session and sent after the
@@ -15,20 +16,23 @@ commit by the web layer (web.responses.send_queued), so a slow mail server never
 click and a rolled-back change never sends mail.
 """
 
+import random
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import TypeVar
 
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.models import Notification, User
 
 T = TypeVar("T")
-_ATTEMPTS = 4
+_ATTEMPTS = 10
+# Postgres's codes for "run it again": serialization failure, deadlock.
+_RETRY_CODES = {"40001", "40P01"}
 
 
 @dataclass
@@ -39,27 +43,32 @@ class QueuedMail:
 
 
 def run_write(db: Session, fn: Callable[..., T], *args, **kwargs) -> T:
-    """Run `fn(db, *args, **kwargs)` in its own transaction and commit it. Retries when
-    SQLite reports a write conflict; any other exception rolls back and propagates."""
+    """Run `fn(db, *args, **kwargs)` in its own SERIALIZABLE transaction and commit it.
+    Retries when Postgres cancels it for overlapping with another change; any other exception
+    rolls back and propagates."""
     for attempt in range(_ATTEMPTS):
         db.rollback()  # end any read transaction, so we work on the latest data
         db.info["mails"] = []
         try:
-            if db.get_bind().dialect.name == "sqlite":
-                # Take the write lock now, before the service reads what it checks.
-                db.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            # Must come before the service's first query: it starts the transaction.
+            db.connection(execution_options={"isolation_level": "SERIALIZABLE"})
             result = fn(db, *args, **kwargs)
             db.commit()
             return result
-        except OperationalError as e:
+        except DBAPIError as e:
             db.rollback()
-            if "locked" not in str(e) or attempt == _ATTEMPTS - 1:
+            if _sqlstate(e) not in _RETRY_CODES or attempt == _ATTEMPTS - 1:
                 raise
-            time.sleep(0.05 * (attempt + 1))
+            # A short random wait, so the changes that collided don't collide again.
+            time.sleep(random.uniform(0.005, 0.02) * (attempt + 1))
         except Exception:
             db.rollback()
             raise
     raise AssertionError("unreachable")
+
+
+def _sqlstate(error: DBAPIError) -> str | None:
+    return getattr(error.orig, "sqlstate", None)
 
 
 def queue_mail(db: Session, mail: QueuedMail) -> None:

@@ -1,5 +1,5 @@
 # One-off load test INSIDE the cluster, against the TEST copy's Service (no Cloudflare tunnel),
-# to measure the app + SQLite on the homelab itself. Only ever namespace ruilingen-test: never
+# to measure the app + Postgres on the homelab itself. Only ever namespace ruilingen-test: never
 # point this at the ruilingen namespace or ruilingen.app. Not part of the homelab repo / Flux:
 # apply it by hand, it cleans itself up an hour after it finishes. Steps: loadtest/README.md.
 #

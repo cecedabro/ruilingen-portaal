@@ -65,10 +65,12 @@ loadtest/.venv/bin/pip install -r loadtest/requirements.txt
 ```
 
 Start the app like production does: one worker, no `--reload`, no dev mode (dev mode re-hashes
-the static files on every page). Use a separate database file and port:
+the static files on every page). Use a separate database (in the compose Postgres) and port:
 
 ```bash
-export DATABASE_URL=sqlite:///./load.db BASE_URL=http://localhost:8765 DEV_MODE=false MAIL_BACKEND=none BACKUP_EVERY_MINUTES=0
+docker compose up -d db
+docker compose exec db createdb -U ruilingen ruilingen_load   # once
+export DATABASE_URL=postgresql+psycopg://ruilingen:ruilingen@localhost:5432/ruilingen_load BASE_URL=http://localhost:8765 DEV_MODE=false MAIL_BACKEND=none
 .venv/bin/alembic upgrade head
 .venv/bin/uvicorn app.main:app --port 8765 --workers 1 --no-access-log
 ```
@@ -150,7 +152,7 @@ with every request and never printed. Revoke the token in Zero Trust when you're
 
 ## 3. Inside the cluster, as a Kubernetes Job
 
-This leaves Cloudflare and your own connection out: the app and SQLite on the homelab, measured
+This leaves Cloudflare and your own connection out: the app pods and Postgres on the homelab, measured
 from a pod next to it. `loadtest/k8s/job.yaml` runs Locust's official image in namespace
 **ruilingen-test** against the Service `ruilingen-test`, preferably on another node than the
 app. It is applied by hand, not via Flux, and deletes itself an hour after it finishes.
@@ -214,6 +216,9 @@ What this says:
   even under load (p50). A Geven page with ~160 shifts is ~250 kB of HTML and takes ~15–25 ms
   to render (Jinja: every card carries its own forms). app.js then prefetches three other tabs
   after every full page load, so one tap costs about four page renders: ~¾ of all requests.
+- These numbers are from before the move to Postgres (one SQLite process). With Postgres there
+  are two app pods, so the ceiling should roughly double; run it again (locally with one
+  process for a like-for-like comparison, and in the cluster with both pods).
 - The homelab nodes are likely slower per core than this laptop, so measure there (section 3)
   before drawing conclusions about the real thing. Ideas if it's too slow there: smaller cards
   (render the swap form only when opened), lighter prefetching, a smaller board.

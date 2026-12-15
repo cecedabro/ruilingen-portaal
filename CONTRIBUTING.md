@@ -32,19 +32,27 @@ By contributing you agree that your contribution is released under the project's
 
 ## Run it on your computer
 
-You need **git** and **Python 3.12 or newer** (`python3 --version`). Nothing else: no Node,
-no Docker, no database server. The database is a single file that gets created for you.
+You need **git**, **Python 3.12 or newer** (`python3 --version`) and **Docker** (Docker
+Desktop on a Mac or Windows) for the database. No Node, nothing else.
 
 ```bash
 git clone https://github.com/cecedabro/ruilingen-portaal.git
 cd ruilingen-portaal
+docker compose up -d db                    # the database (Postgres), in the background
 python3 -m venv .venv                      # a private Python environment for this project
 .venv/bin/pip install -r requirements.lock -e '.[dev]'   # the app's libraries + test tools
-cp .env.example .env                       # local settings: no real mail, local database
-.venv/bin/alembic upgrade head             # creates ruilingen.db
+cp .env.example .env                       # local settings: no real mail, the local database
+.venv/bin/alembic upgrade head             # creates the tables
 .venv/bin/python -m scripts.seed_demo      # optional: made-up colleagues and shifts
 .venv/bin/uvicorn app.main:app --reload    # starts the app at http://localhost:8000
 ```
+
+The database keeps running in the background (also after a restart of your computer, if Docker
+starts with it); `docker compose stop` stops it, `docker compose up -d db` starts it again.
+
+**Only want to look around, not change code?** `docker compose up --build` runs the database and
+the app together at http://localhost:8000, no Python needed. Log in with
+`docker compose exec app python -m app.cli admin-link "Jouw Naam"`.
 
 Leave that last command running. `--reload` restarts the app every time you save a Python file.
 Templates and CSS changes only need a browser refresh.
@@ -66,8 +74,8 @@ own shift.
 **On Windows**, use `.venv\Scripts\` instead of `.venv/bin/` (for example
 `.venv\Scripts\pip install -r requirements.lock -e ".[dev]"`) and `copy` instead of `cp`.
 
-**Starting over.** Stop the app, delete `ruilingen.db`, and run the `alembic` and `seed_demo`
-lines again.
+**Starting over.** Stop the app, run `docker compose down -v` (throws the database away),
+`docker compose up -d db`, and run the `alembic` and `seed_demo` lines again.
 
 ### If something doesn't work
 
@@ -77,6 +85,8 @@ lines again.
 | `No module named …` | run `.venv/bin/pip install -r requirements.lock -e '.[dev]'` again, from the project folder |
 | `seed_demo` refuses to run | the database already has people in it; start over (see above) |
 | `Address already in use` | the app is already running in another terminal, or use `--port 8001` |
+| `connection refused` on port 5432 | the database isn't running: `docker compose up -d db` (is Docker started?) |
+| `port is already allocated` for 5432 | another Postgres uses that port: `DB_PORT=5433 docker compose up -d db`, and use `5433` in `.env`'s `DATABASE_URL` and in `TEST_DATABASE_URL` (see the tests below) |
 | The login link says it expired | links are single use and short-lived; run `admin-link` again |
 | A POST gives "403" | open the app as `http://localhost:8000`, not `127.0.0.1`: the form check compares the address with `BASE_URL` in `.env` |
 
@@ -88,8 +98,10 @@ lines again.
    folder in your browser. It shows every building block of the screens in all three themes.
 3. **Read [docs/architecture.md](docs/architecture.md)**, at least "The short version", the code
    map and "A request, step by step". It follows one tap from the phone down to the database.
-4. **Run the tests:** `.venv/bin/pytest -q`. They take a few seconds and use their own temporary
-   database. Reading a test file is a quick way to see how an area works.
+4. **Run the tests:** `.venv/bin/pytest -q` (with the database running). They take about half a
+   minute and use their own database, `ruilingen_test`, which they empty between tests; your
+   own data in `ruilingen` stays. Another address? Set `TEST_DATABASE_URL`. Reading a test file
+   is a quick way to see how an area works.
 
 ## Where things go
 
@@ -251,7 +263,10 @@ git branch -d filter-tijd
   `uv pip compile pyproject.toml --universal --python-version 3.13 --no-header -o requirements.lock`
   (CI checks it; the image installs exactly what's in the lock file).
 - A database change needs a migration, regenerated schema docs (`python -m scripts.dump_schema`)
-  and a note in `CHANGELOG.md` under "Unreleased".
+  and a note in `CHANGELOG.md` under "Unreleased". The live app runs two copies that are updated
+  one after the other, so for a moment the old version runs on the new database: a migration
+  must not break the version before it. Add a column first, remove it in a later release
+  ("Data changes and migrations" in [docs/architecture.md](docs/architecture.md)).
 - Screen text is Dutch. Code, comments and docs are English.
 - Not sure whether an idea fits? Open an issue first, or ask the owner. Small and boring wins:
   the app has to work for colleagues on a busy shift, on any phone.

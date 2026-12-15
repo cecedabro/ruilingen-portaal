@@ -3,7 +3,8 @@ guard, run_write). Every request must end in a normal redirect, never a 500; the
 must end up consistent; and whoever loses a race gets a clear Dutch message.
 
 Each simulated person has their own TestClient (their own phone). A barrier releases all
-threads at once, so the requests really overlap in the single SQLite file.
+threads at once, so the requests really overlap in the database (Postgres, SERIALIZABLE
+changes through run_write).
 """
 
 import re
@@ -11,12 +12,17 @@ import threading
 from collections import Counter
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import func, select
+from sqlalchemy.exc import OperationalError
 
-from app.db import SessionLocal
+from app.config import get_settings
+from app.db import CLEANUP_LOCK, SessionLocal, engine
 from app.main import app
-from app.models import Listing, ListingStatus, ReactionStatus
+from app.models import Listing, ListingStatus, ReactionStatus, User
+from app.services import housekeeping, invites, logins
+from app.services.transaction import run_write
 from tests.conftest import login, make_user
 from tests.helpers import TODAY, notifications_for, post_offer, reactions
 
@@ -191,3 +197,83 @@ def test_roster_release_everyone_posts_at_once_and_every_shift_lands():
     assert total == len(people) * per_person
     assert notes == {f"load {i}-{k}" for i in range(len(people)) for k in range(per_person)}
     assert set(per_user.values()) == {per_person}
+
+
+def test_two_people_joining_with_one_name_at_once_get_one_account():
+    with SessionLocal() as db:
+        code = invites.main_link(db).code
+    browsers = [TestClient(app) for _ in range(6)]
+    pages = at_once(
+        [lambda c=c: c.post(f"/join/{code}", data={"name": "Eva Voorbeeld"}) for c in browsers]
+    )
+    assert not [p for p in pages if isinstance(p, Exception)], pages
+    assert sorted(p.status_code for p in pages) == [200] + [422] * 5  # 200: the board
+    assert all("al in gebruik" in p.text for p in pages if p.status_code == 422)
+    with SessionLocal() as db:
+        assert db.scalar(select(func.count(User.id))) == 1
+
+
+def test_one_login_link_tapped_on_two_devices_at_once_logs_in_once():
+    user = make_user("Sam Voorbeeld")
+    with SessionLocal() as db:
+        path = logins.make_link(db, get_settings(), db.get(User, user.id))
+    path = path.removeprefix("http://testserver")
+    phones = [TestClient(app) for _ in range(5)]
+    pages = at_once(
+        [lambda c=c: c.post(path, data={"next": ""}, follow_redirects=False) for c in phones]
+    )
+    landed = Counter(p.headers["location"] for p in pages)
+    assert landed == {"/aangeboden": 1, "/login": 4}, landed
+
+
+def test_run_write_runs_a_change_again_after_a_serialization_failure():
+    """Postgres cancels one of two overlapping SERIALIZABLE changes (40001); run_write must
+    run it again rather than show an error."""
+    attempts = []
+
+    def change(db):
+        attempts.append(1)
+        if len(attempts) < 3:
+            raise OperationalError("update", {}, _Cancelled())
+        return "done"
+
+    with SessionLocal() as db:
+        assert run_write(db, change) == "done"
+    assert len(attempts) == 3
+
+
+def test_run_write_does_not_retry_other_database_errors():
+    def change(db):
+        raise OperationalError("update", {}, Exception("connection lost"))
+
+    with SessionLocal() as db, pytest.raises(OperationalError):
+        run_write(db, change)
+
+
+def test_only_one_pod_cleans_up_at_a_time():
+    """Both pods run the cleanup loop; while one holds the lock the other skips its round."""
+    old_shift = Listing(
+        kind="offer",
+        user_id=make_user("Oud Voorbeeld").id,
+        date=TODAY - timedelta(days=400),
+        start="18:00",
+        end="23:00",
+        note="",
+        status=ListingStatus.OPEN,
+    )
+    with SessionLocal() as db:
+        db.add(old_shift)
+        db.commit()
+    with engine.connect() as other_pod:
+        other_pod.execute(select(func.pg_advisory_lock(CLEANUP_LOCK)))
+        with SessionLocal() as db:
+            housekeeping.cleanup(db, get_settings(), TODAY)
+            assert db.scalar(select(func.count(Listing.id))) == 1  # skipped: the other pod has it
+        other_pod.execute(select(func.pg_advisory_unlock(CLEANUP_LOCK)))
+    with SessionLocal() as db:
+        housekeeping.cleanup(db, get_settings(), TODAY)
+        assert db.scalar(select(func.count(Listing.id))) == 0
+
+
+class _Cancelled(Exception):
+    sqlstate = "40001"

@@ -11,7 +11,7 @@ import secrets
 from datetime import timedelta
 from urllib.parse import quote
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -64,11 +64,23 @@ def find_token(db: Session, raw: str) -> LoginToken | None:
 def consume_login(db: Session, raw: str) -> User | None:
     """Use a login link. Email-verification tokens never log in."""
     token = find_token(db, raw)
-    if token is None or token.email:
+    if token is None or token.email or not _use(db, token):
         return None
-    token.used_at = utcnow()
     db.commit()
     return token.user
+
+
+def _use(db: Session, token: LoginToken) -> bool:
+    """Mark the token used, only if nobody else did in the meantime (two taps on the same link
+    from two devices at once): a conditional UPDATE, like listings.accept."""
+    used = db.execute(
+        update(LoginToken)
+        .where(LoginToken.id == token.id, LoginToken.used_at.is_(None))
+        .values(used_at=utcnow())
+    ).rowcount
+    if used != 1:
+        db.rollback()
+    return used == 1
 
 
 # ---------------------------------------------------------------- notification email
@@ -135,9 +147,8 @@ def remove_email(db: Session, user: User) -> None:
 def verify_email(db: Session, raw: str) -> User | None:
     """Confirm a notification address. Deliberately does not log anyone in."""
     token = find_token(db, raw)
-    if token is None or not token.email:
+    if token is None or not token.email or not _use(db, token):
         return None
-    token.used_at = utcnow()
     taken = db.scalar(select(User.id).where(User.email == token.email, User.id != token.user_id))
     if not taken:
         token.user.email = token.email

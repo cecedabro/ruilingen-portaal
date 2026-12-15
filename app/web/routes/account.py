@@ -44,13 +44,10 @@ def save(
     db=Depends(get_db),
 ):
     try:
-        user.name = members.check_name(db, name, exclude_id=user.id)
+        run_write(db, members.save_profile, user, name, email_notifications)
     except UserError as e:
         flash(request, str(e), "error")
         return redirect("/account")
-    if user.email:  # the checkbox is only shown when there is an address
-        user.email_notifications = email_notifications
-    db.commit()
     flash(request, "Opgeslagen.")
     return redirect("/account")
 

@@ -1,6 +1,6 @@
 # Ruilingen Portaal
 
-Shift-swap board for front-of-house colleagues. FastAPI + Jinja2, SQLite, Dutch UI, code in English.
+Shift-swap board for front-of-house colleagues. FastAPI + Jinja2, Postgres, Dutch UI, code in English.
 How it works: docs/architecture.md (code map, request flow, security, concurrency) and
 docs/database.md (tables). Deployment: deploy/README.md. Release notes: CHANGELOG.md.
 Conventions and merge rules: CONTRIBUTING.md.
@@ -8,13 +8,15 @@ Conventions and merge rules: CONTRIBUTING.md.
 ## Where things go
 - Rules → `app/services/<area>.py` (no HTTP; raise `UserError` with a Dutch message).
 - Pages → `app/templates/` + a thin route in `app/web/routes/<area>.py` (POST → redirect).
-- Writes that can race go through `services.transaction.run_write`.
+- Writes that check something before they write go through `services.transaction.run_write`
+  (SERIALIZABLE, retried on conflicts); a single unconditional update may commit directly.
 - Admin-editable text/lists → `app_settings` via `services/appdata.py`, never hardcoded
   (employer-identifying values must stay out of this public repo).
 - Tests → `tests/test_<area>.py`, helpers in `tests/helpers.py`.
 
 ## Commands
 ```bash
+docker compose up -d db                              # local Postgres (+ ruilingen_test for the tests)
 .venv/bin/pytest -q
 .venv/bin/ruff check . && .venv/bin/ruff format .
 .venv/bin/alembic revision --autogenerate -m "..."   # after changing app/models.py; read the result
@@ -36,22 +38,26 @@ Conventions and merge rules: CONTRIBUTING.md.
   changes**, even when "none".
   - A schema change means a rollback needs a DB restore: say so.
   - A new required secret key must be added to OpenBao `ruilingen/app` before the release
-    (only `SESSION_SECRET` and `PLANNING_EMAIL` exist): tell the owner, or the pod won't start.
+    (`SESSION_SECRET` and `PLANNING_EMAIL` exist; `DATABASE_URL` is built from `ruilingen/db`
+    by the ExternalSecret): tell the owner, or the pod won't start.
   - A manifest change needs updating `deploy/homelab/` and telling the owner to change homelab.
 
 ## Must stay true
-- Exactly 1 replica + Recreate (SQLite on a RWO volume); one uvicorn worker (the cleanup
-  loop runs in-process).
+- 2 replicas, RollingUpdate; one uvicorn worker per pod. The database is a separate Postgres
+  16 pod (`ruilingen-db`), reached through `DATABASE_URL`. Anything only one pod may do takes a
+  Postgres advisory lock (`app/db.py`): migrations, the cleanup loop. No per-process state that
+  must be shared (the rate limiter counts in a table).
 - Port 8000. `GET /healthz` returns 200 without auth (probes + status dot).
-- Runs as UID 10001 with a read-only root filesystem: only `/data` and `/tmp` are writable.
+- Runs as UID 10001 with a read-only root filesystem: only `/tmp` is writable.
   Never write files elsewhere at runtime.
 - Behind a Cloudflare tunnel: keep `--proxy-headers --forwarded-allow-ips='*'` in
   docker-entrypoint.sh. `request.client.host` is the real client IP (from X-Forwarded-For);
   use it for any per-IP rate limiting.
 - `BASE_URL=https://ruilingen.app`, `MAIL_BACKEND=none` in production for now: features that
   need mail must degrade gracefully when `settings.mail_enabled` is false.
-- Migrations run at container start and only go forward. SQLite batch migrations rebuild tables:
-  tests/test_migrations.py checks data survives; extend it for new migrations.
+- Migrations run at container start and only go forward. A rolling deploy runs the old release
+  next to the new one, so every migration must also work for the previous release: add a column
+  first (nullable or with a default), stop using it in one release, drop it in a later one.
 - The repo is public: no real names, email addresses, schedules or employer branding. Made-up
   example data only (`@voorbeeld.nl`).
 

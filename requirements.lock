@@ -34,6 +34,10 @@ markupsafe==3.0.4
     #   mako
 opentelemetry-api==1.46.1
     # via fastapi
+psycopg==3.2.13
+    # via ruilingen-portaal (pyproject.toml)
+psycopg-binary==3.2.13 ; implementation_name != 'pypy'
+    # via psycopg
 pydantic==2.14.4
     # via
     #   fastapi
@@ -73,6 +77,8 @@ typing-inspection==0.4.5
     #   fastapi
     #   pydantic
     #   pydantic-settings
+tzdata==2026.6 ; sys_platform == 'win32'
+    # via psycopg
 uvicorn==0.34.2
     # via ruilingen-portaal (pyproject.toml)
 uvloop==0.24.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'

@@ -1,9 +1,11 @@
 import os
-import tempfile
 
 # Must be set before the app is imported: the engine is created at import time.
-_tmp = tempfile.mkdtemp()
-os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
+# The `ruilingen_test` database from docker-compose.yml (CI: the Postgres service container).
+# Everything in it is deleted between tests, so never point this at a database you care about.
+os.environ["DATABASE_URL"] = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+psycopg://ruilingen:ruilingen@localhost:5432/ruilingen_test"
+)
 os.environ["BASE_URL"] = "http://testserver"
 os.environ["MAIL_BACKEND"] = "console"
 os.environ["DEV_MODE"] = "true"  # console mail only counts as enabled in dev mode
@@ -16,15 +18,24 @@ from app import mail  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
-from app.services import ratelimit  # noqa: E402
+
+
+@pytest.fixture(scope="session", autouse=True)
+def schema():
+    """The tables, made once per test run from app/models.py."""
+    Base.metadata.drop_all(engine)
+    Base.metadata.create_all(engine)
+    yield
+    engine.dispose()
 
 
 @pytest.fixture(autouse=True)
-def fresh_db():
-    Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
+def fresh_db(schema):
+    """Every test starts with empty tables and ids from 1 (much faster than recreating them)."""
+    tables = ", ".join(f'"{t.name}"' for t in Base.metadata.sorted_tables)
+    with engine.begin() as conn:
+        conn.exec_driver_sql(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
     mail.outbox.clear()
-    ratelimit.reset()
     yield
 
 
