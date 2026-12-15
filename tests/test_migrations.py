@@ -54,8 +54,8 @@ def test_baseline_builds_the_schema_the_models_describe_and_goes_back(scratch_ur
 
 
 def old_sqlite_file(path: Path, version: str = sqlite_move.LAST_SQLITE_REVISION) -> Path:
-    """A small SQLite file as the last SQLite release left it: naive UTC text times, text
-    dates, 0/1 booleans."""
+    """A small SQLite file as the last SQLite release left it: WAL mode, naive UTC text times,
+    text dates, 0/1 booleans."""
     con = sqlite3.connect(path)
     con.executescript(
         """
@@ -110,6 +110,7 @@ def old_sqlite_file(path: Path, version: str = sqlite_move.LAST_SQLITE_REVISION)
     con.execute("insert into app_settings values ('halls','Zaal A;Zaal B')")
     con.execute("insert into hidden_deals values (1,3)")
     con.commit()
+    con.execute("pragma journal_mode=wal")  # like the old app's file (app/db.py set WAL)
     con.close()
     return path
 
@@ -155,4 +156,47 @@ def test_the_move_refuses_a_wrong_version_or_a_database_with_data(scratch_url, t
     sqlite_move.copy(good, target)
     with pytest.raises(sqlite_move.MoveError, match="niet leeg"):
         sqlite_move.copy(good, target)
+    target.dispose()
+
+
+def test_the_move_reads_a_file_on_a_read_only_volume(scratch_url, tmp_path):
+    """In the Job the old volume is mounted read-only: SQLite can't create its -shm/journal
+    files next to the database there, so the move must read a private copy."""
+    alembic(scratch_url, "upgrade", "head")
+    target = create_engine(scratch_url)
+    volume = tmp_path / "old"
+    volume.mkdir()
+    old = old_sqlite_file(volume / "ruilingen.db")
+    old.chmod(0o444)
+    volume.chmod(0o555)
+    try:
+        assert sqlite_move.copy(old, target)["users"] == 2
+        assert sqlite_move.verify(old, target) == []
+        assert sorted(p.name for p in volume.iterdir()) == ["ruilingen.db"]  # nothing written
+    finally:
+        volume.chmod(0o755)
+    target.dispose()
+
+
+def test_the_move_includes_changes_still_in_the_wal_file(scratch_url, tmp_path):
+    """The old app ran SQLite in WAL mode. If it didn't shut down cleanly, the last changes are
+    only in ruilingen.db-wal; they must arrive too."""
+    alembic(scratch_url, "upgrade", "head")
+    target = create_engine(scratch_url)
+    old = old_sqlite_file(tmp_path / "ruilingen.db")
+    app_left_running = sqlite3.connect(old)
+    app_left_running.execute("pragma journal_mode=wal")
+    app_left_running.execute("pragma wal_autocheckpoint=0")  # keep the change in the -wal file
+    app_left_running.execute(
+        "insert into users (id, name, is_admin, is_active, email_notifications, session_epoch,"
+        " created_at, start_page, help_seen) values (9, 'Laatste Voorbeeld', 0, 1, 1, 0,"
+        " '2026-12-14 20:00:00', 'aangeboden', 0)"
+    )
+    app_left_running.commit()
+    assert (tmp_path / "ruilingen.db-wal").stat().st_size > 0
+    try:
+        assert sqlite_move.copy(old, target)["users"] == 3
+        assert sqlite_move.verify(old, target) == []
+    finally:
+        app_left_running.close()
     target.dispose()

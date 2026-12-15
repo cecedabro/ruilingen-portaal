@@ -32,7 +32,9 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   - failed login/join attempts are counted in a table (`login_failures`), shared by both pods;
   - the app's own hourly SQLite copies are gone: Homelab's hourly `pg_dump` and the nightly
     Longhorn backup replace them (restore: docs/runbook.md);
-  - the SQLite migrations moved to `migrations/sqlite-archive/`; one Postgres baseline replaces them.
+  - the SQLite migrations moved to `migrations/sqlite-archive/`; one Postgres baseline replaces them;
+  - `migrate-from-sqlite` reads a private copy of the SQLite file (and its `-wal`), so it works on
+    the read-only volume in the move Job; that Job's `/tmp` is 2Gi.
 - **Docker Compose:** `docker compose up -d db` gives developers the same Postgres locally (the
   tests use its `ruilingen_test` database); `docker compose up --build` runs the whole app.
 - **Plaatsen:** required fields have a red star. Above the button a line says live what's still
