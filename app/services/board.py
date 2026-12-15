@@ -40,13 +40,19 @@ def _not_started(listings, now: datetime) -> list[Listing]:
     return [lst for lst in listings if lst.info.starts_at > now]
 
 
-def open_listings(db: Session, kind: Kind, now: datetime) -> list[Listing]:
-    """Open listings that haven't started yet, in shift order: date, time, who posted first."""
+def open_listings(
+    db: Session, kind: Kind, now: datetime, *, by_start_time: bool = False
+) -> list[Listing]:
+    """Open listings that haven't started yet. Per day, whoever posted first comes first (the
+    #1, #2, ... badges); with `by_start_time` a day is ordered by shift time instead."""
     stmt = select(Listing).where(
         Listing.kind == kind, Listing.status == ListingStatus.OPEN, Listing.date >= now.date()
     )
     items = _not_started(db.scalars(_with_people(stmt)), now)
-    items.sort(key=lambda lst: (lst.date, lst.info.sort_key, lst.created_at))
+    if by_start_time:
+        items.sort(key=lambda lst: (lst.date, lst.info.sort_key, lst.created_at, lst.id))
+    else:
+        items.sort(key=lambda lst: (lst.date, lst.created_at, lst.id))
     return items
 
 

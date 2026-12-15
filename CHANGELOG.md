@@ -13,6 +13,9 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none
+- **Board order:** within a day, Geven and Nemen now list shifts by who posted first (so #1, #2,
+  #3 read in order) instead of by start time. "Volgorde" in the filter has "Op starttijd" for the
+  old order.
 - **Time filter:** the filter on Geven and Nemen has a "Vanaf" time (e.g. 17:00): only shifts
   that start at or after it. A bare dagdeel counts from its usual start; a request without any
   time stays visible.

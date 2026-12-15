@@ -31,11 +31,9 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         q.getlist("dag"),
         q.get("vanaf", ""),
     )
-    everything = board.open_listings(db, kind, now)
+    by_start_time = q.get("volgorde") == "tijd"
+    everything = board.open_listings(db, kind, now, by_start_time=by_start_time)
     ranks = board.posting_ranks(everything)
-    posted_order = q.get("volgorde") == "geplaatst"
-    by_posting = sorted(everything, key=lambda lst: (lst.created_at, lst.id))
-    ordered = by_posting if posted_order else everything
     return render(
         request,
         "board.html",
@@ -43,11 +41,11 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         user=user,
         tab=kind.value,
         kind=kind,
-        items=flt.apply(ordered),
+        items=flt.apply(everything),
         total=len(everything),
         ranks=ranks,
         flt=flt,
-        posted_order=posted_order,
+        by_start_time=by_start_time,
         weeks=board.day_choices(today, everything, flt.dagen, settings.roster_release_weekday),
         halls=appdata.get_list(db, "halls"),
         workplaces=appdata.get_list(db, "workplaces"),
