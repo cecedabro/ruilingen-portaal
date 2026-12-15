@@ -9,7 +9,7 @@ from app.models import User
 from app.services import logins, members
 from app.services.errors import UserError
 from app.services.transaction import run_write
-from app.web.responses import THEMES, flash, redirect, render, send_queued
+from app.web.responses import ICON_CHOICES, THEMES, flash, redirect, render, send_queued
 from app.web.session import log_out, require_user
 
 router = APIRouter()
@@ -59,6 +59,7 @@ def save_preferences(
     keep_read: str = Form(""),
     start_page: str = Form("aangeboden"),
     theme: str = Form(""),
+    icon: str = Form(""),
     user=Depends(require_user),
     db=Depends(get_db),
 ):
@@ -74,6 +75,14 @@ def save_preferences(
         response.set_cookie(
             "theme",
             theme,
+            max_age=365 * 86400,
+            samesite="lax",
+            secure=get_settings().secure_cookies,
+        )
+    if icon in ICON_CHOICES:  # the app icon, also per device
+        response.set_cookie(
+            "icon",
+            icon,
             max_age=365 * 86400,
             samesite="lax",
             secure=get_settings().secure_cookies,

@@ -216,6 +216,14 @@ input[type=radio]{accent-color:var(--accent)}
   border-radius:999px;font-weight:600;font-size:14px;color:var(--ink-2);background:var(--surface)}
 .typepick input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .typepick input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+/* App icon in Profiel: a picture per colour, the chosen one has a ring and a bold name */
+.iconpick{display:flex;flex-wrap:wrap;gap:16px}
+.iconpick label{display:grid;justify-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--ink-2)}
+.iconpick input{position:absolute;opacity:0;width:1px;height:1px}
+.iconpick img{display:block;border-radius:14px;outline:3px solid transparent;outline-offset:3px;box-shadow:var(--shadow-sm)}
+.iconpick input:checked+img{outline-color:var(--accent)}
+.iconpick input:checked~span{font-weight:700;color:var(--ink)}
+.iconpick input:focus-visible+img{outline-color:var(--ink)}
 
 /* segmented control (Weggeven / Zoeken, Lid / Beheerder) */
 .seg{position:relative;isolation:isolate;display:flex;background:var(--surface-2);border-radius:10px;padding:3px}

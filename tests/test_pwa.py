@@ -98,3 +98,76 @@ def test_no_service_worker():
     # Deliberate: a release must reach everyone at once (docs/architecture.md, Frontend).
     assert not list((ROOT / "app/static").rglob("*sw*.js"))
     assert "serviceWorker" not in (ROOT / "app/static/app.js").read_text()
+
+
+# ---- the app icon each colleague can choose (cookie `icon`, per device)
+
+
+def icon_srcs(manifest):
+    return {i["src"].split("?")[0] for i in manifest["icons"]}
+
+
+def test_manifest_icon_comes_from_the_url(client):
+    teal = {f"/static/icons/{n}.png" for n in ("icon-192", "icon-512", "icon-maskable-512")}
+    rood = {f"/static/icons/rood-{n}.png" for n in ("icon-192", "icon-512", "icon-maskable-512")}
+    assert icon_srcs(client.get("/manifest.webmanifest?icon=rood").json()) == rood
+    assert icon_srcs(client.get("/manifest.webmanifest").json()) == teal
+    assert icon_srcs(client.get("/manifest.webmanifest?icon=paars").json()) == teal
+    m = client.get("/manifest.webmanifest?icon=roze").json()
+    assert m["id"] == "/" and all(client.get(i["src"]).status_code == 200 for i in m["icons"])
+
+
+def test_test_copy_is_always_amber(people, monkeypatch):
+    _, c = people["sanne"]
+    c.cookies.set("icon", "roze")
+    label_env(monkeypatch, "Testomgeving")
+    try:
+        for url in ("/aangeboden", "/account", "/help"):
+            page = c.get(url).text
+            assert "/static/icons/test-apple-touch-icon.png" in page
+            assert 'rel="icon" href="/static/icon-test.svg' in page
+            assert 'rel="manifest" href="/manifest.webmanifest"' in page
+        m = c.get("/manifest.webmanifest?icon=rood").json()
+        assert all("/static/icons/test-" in i["src"] for i in m["icons"])
+    finally:
+        label_env(monkeypatch, None)
+
+
+def test_saving_the_icon_sets_the_cookie_and_the_head_tags_follow(people):
+    _, c = people["sanne"]
+    page = c.get("/aangeboden").text  # default: teal
+    assert 'rel="icon" href="/static/icon.svg?v=' in page
+    assert 'href="/manifest.webmanifest"' in page
+    r = c.post(
+        "/account/voorkeuren",
+        data={"keep_deals": "0", "keep_read": "1", "start_page": "aangeboden", "icon": "roze"},
+        follow_redirects=False,
+    )
+    assert "icon=roze" in r.headers["set-cookie"]
+    page = c.get("/aangeboden").text
+    assert "/static/icons/roze-apple-touch-icon.png?v=" in page
+    assert 'rel="icon" href="/static/icon-roze.svg?v=' in page
+    assert 'rel="manifest" href="/manifest.webmanifest?icon=roze"' in page
+
+
+def test_unknown_icon_is_ignored(people):
+    _, c = people["sanne"]
+    r = c.post(
+        "/account/voorkeuren",
+        data={"keep_deals": "0", "keep_read": "1", "start_page": "aangeboden", "icon": "paars"},
+        follow_redirects=False,
+    )
+    assert "icon=" not in r.headers.get("set-cookie", "")
+    c.cookies.set("icon", "paars")  # a hand-edited cookie means teal
+    assert "/static/icons/apple-touch-icon.png" in c.get("/aangeboden").text
+
+
+def test_profiel_shows_the_picker(people):
+    _, c = people["sanne"]
+    page = c.get("/account").text
+    assert "App-icoon" in page
+    assert page.count('name="icon"') == 3
+    assert "Staat de app al op je beginscherm? Haal hem eraf en zet hem er opnieuw op." in page
+    assert '<input type="radio" name="icon" value="teal" checked>' in page
+    c.cookies.set("icon", "rood")
+    assert '<input type="radio" name="icon" value="rood" checked>' in c.get("/account").text

@@ -49,6 +49,15 @@
     <label class="check"><input type="radio" name="theme" value="dark" {% if theme == "dark" %}checked{% endif %}><span>Donker</span></label>
     <label class="check"><input type="radio" name="theme" value="roze" {% if theme == "roze" %}checked{% endif %}><span>Roze</span></label>
   </fieldset>
+  <fieldset class="field">
+    <legend>App-icoon</legend>
+    <div class="iconpick">
+      {% for value, label in ICON_CHOICES.items() %}
+      <label><input type="radio" name="icon" value="{{ value }}" {% if icon == value %}checked{% endif %}><img src="{{ icon_svg(value) }}" width="56" height="56" alt=""><span>{{ label }}</span></label>
+      {% endfor %}
+    </div>
+    <p class="meta">Staat de app al op je beginscherm? Haal hem eraf en zet hem er opnieuw op.</p>
+  </fieldset>
   <div><button class="btn primary" type="submit">Opslaan</button></div>
 </form>
 

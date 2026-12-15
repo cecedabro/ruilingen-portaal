@@ -122,7 +122,10 @@ turns it into an error flash and the same redirect.
   copy gets its own name "Ruilingen test" and amber icons) plus `<link rel="manifest">`,
   apple-touch-icon and `apple-mobile-web-app-*` tags in `base.html` make "add to home screen" open
   a standalone window. The PNG icons in `static/icons/` are drawn by `scripts/make_icons.py`
-  (one-off; Pillow is not a dependency). `<meta name="theme-color">` follows the header colour of
+  (one-off; Pillow is not a dependency), which also writes the SVGs. Colleagues pick teal (default),
+  rood or roze under App-icoon in Profiel: per device, in the `icon` cookie like `theme`. The
+  manifest is fetched without cookies, so its URL carries the choice (`?icon=rood`; unknown means
+  teal). The test copy ignores the choice and is always amber. `<meta name="theme-color">` follows the header colour of
   the stored theme (`THEME_COLORS` in `responses.py`, checked against `style.css` by a test; the
   theme button updates it). **There is deliberately no service worker**: it would cache pages and
   assets, and a release must reach everyone at once, so there is no offline mode and nothing to
