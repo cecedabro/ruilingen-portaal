@@ -41,7 +41,7 @@ app/
   cli.py             server-shell commands: admin-link, join-link, set-list, backup(s)
   services/          business rules, one module per area
     board.py           what the boards show: ordering, posting rank, filters, day picker
-    listings.py        post / react / confirm / withdraw / remove; Deal (a completed swap)
+    listings.py        post / react / confirm / withdraw / remove (+ undo); Deal (a completed swap)
     invites.py         invite links: the group-chat link, extra links, admin links
     logins.py          one-time login links, email verification
     ratelimit.py       slows down guessing of invite codes and login tokens

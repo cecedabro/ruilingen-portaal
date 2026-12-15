@@ -2,6 +2,13 @@
 {% import "_macros.html" as m %}
 {% block title %}Mijn · {{ settings.app_name }}{% endblock %}
 {% block content %}
+{% if undo %}
+<div class="flash ok">
+  <form class="inline" method="post" action="/listings/{{ undo.id }}/undo-remove">
+    De dienst van {{ fmt_date(undo.date) }} is weggehaald. <button class="linkish" type="submit">Ongedaan maken</button>
+  </form>
+</div>
+{% endif %}
 {% if not items %}
 <div class="empty">Nog niks geplaatst of gereageerd.</div>
 {% else %}

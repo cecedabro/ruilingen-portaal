@@ -3,10 +3,12 @@
 import threading
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from app import mail
+from app.config import get_settings
 from app.db import SessionLocal
 from app.main import app
 from app.models import (
@@ -15,12 +17,14 @@ from app.models import (
     ListingStatus,
     ReactionStatus,
     User,
+    utcnow,
 )
 from app.services import listings, transaction
 from app.services.errors import UserError
 from tests.conftest import join
 from tests.helpers import (
     TODAY,
+    admin_client,
     notifications_for,
     offer,
     post_offer,
@@ -144,6 +148,79 @@ def test_remove_listing_expires_reactions(people):
     assert reactions(listing.id)[0].status == ReactionStatus.EXPIRED
     assert any("weggehaald" in t for t in notifications_for(noor))
     assert "niet meer" in n_client.post(f"/listings/{listing.id}/react", follow_redirects=True).text
+
+
+def _undo(client, listing):
+    return client.post(f"/listings/{listing.id}/undo-remove", follow_redirects=True)
+
+
+def test_undo_remove_puts_the_shift_and_reactions_back(people):
+    daan, d_client = people["daan"]
+    noor, n_client = people["noor"]
+    listing = post_offer(d_client, note="terug")
+    n_client.post(f"/listings/{listing.id}/react")
+    d_client.post(f"/listings/{listing.id}/remove")
+    assert shown(n_client) == set()
+    page = d_client.get("/mijn").text
+    assert "Ongedaan maken" in page
+    assert f'action="/listings/{listing.id}/undo-remove"' in page
+
+    r = d_client.post(f"/listings/{listing.id}/undo-remove", follow_redirects=True)
+    assert "Dienst teruggezet." in r.text
+    assert "Ongedaan maken" not in d_client.get("/mijn").text
+    assert shown(n_client) == {"terug"}
+    assert reactions(listing.id)[0].status == ReactionStatus.PENDING
+    assert any("teruggezet" in t for t in notifications_for(noor))
+    with SessionLocal() as s:
+        assert s.get(Listing, listing.id).closed_at is None
+    # the undo is used up
+    assert (
+        "niet gevonden"
+        in d_client.post(f"/listings/{listing.id}/undo-remove", follow_redirects=True).text
+    )
+
+
+def test_undo_remove_has_a_time_limit_and_is_only_for_your_own_removal(people):
+    daan, d_client = people["daan"]
+    _, n_client = people["noor"]
+    listing = post_offer(d_client)
+    d_client.post(f"/listings/{listing.id}/remove")
+    # someone else can't undo it, even if they guess the URL
+    assert (
+        "niet gevonden"
+        in n_client.post(f"/listings/{listing.id}/undo-remove", follow_redirects=True).text
+    )
+    # too late
+    with SessionLocal() as s:
+        s.get(Listing, listing.id).closed_at = utcnow() - timedelta(
+            minutes=listings.UNDO_MINUTES + 1
+        )
+        s.commit()
+    assert "Ongedaan maken" not in d_client.get("/mijn").text
+    assert "kort nadat" in _undo(d_client, listing).text
+    with SessionLocal() as s:
+        assert s.get(Listing, listing.id).status == ListingStatus.REMOVED
+
+
+def test_undo_remove_is_not_offered_for_admin_removals_or_swaps(people):
+    daan, d_client = people["daan"]
+    listing = post_offer(d_client)
+    admin, a = admin_client()
+    a.post(f"/beheer/listings/{listing.id}/delete")
+    assert "Ongedaan maken" not in d_client.get("/mijn").text
+    assert (
+        "niet gevonden"
+        in d_client.post(f"/listings/{listing.id}/undo-remove", follow_redirects=True).text
+    )
+
+    # a shift that was given in a swap can't come back, even if the session said so
+    sanne, s_client = people["sanne"]
+    target = post_offer(d_client, mode="trade", code="CGH")
+    mine = post_offer(s_client, day=TODAY + timedelta(days=5), code="H", start="19:00", end="23:00")
+    s_client.post(f"/listings/{target.id}/react", data={"offer_listing_id": str(mine.id)})
+    d_client.post(f"/reactions/{reactions(target.id)[0].id}/accept")
+    with SessionLocal() as s, pytest.raises(UserError, match="ruil"):
+        listings.undo_remove(s, sanne, mine.id, get_settings().now())
 
 
 def test_validation_errors_keep_form(people):

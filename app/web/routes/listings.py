@@ -12,7 +12,7 @@ from app.models import Kind, User
 from app.services import appdata, listings
 from app.services.errors import UserError
 from app.services.transaction import run_write
-from app.web.responses import flash, redirect, render, run_action, safe_next
+from app.web.responses import flash, redirect, render, run_action, safe_next, send_queued
 from app.web.session import require_user
 
 router = APIRouter()
@@ -223,6 +223,9 @@ def decline(
     )
 
 
+UNDO_KEY = "undo"  # session: the shift this person just took down themselves
+
+
 @router.post("/listings/{listing_id}/remove")
 def remove(
     request: Request,
@@ -231,15 +234,40 @@ def remove(
     user=Depends(require_user),
     db=Depends(get_db),
 ):
+    try:
+        run_write(db, listings.remove_listing, user, listing_id)
+    except UserError as e:
+        flash(request, str(e), "error")
+    else:
+        send_queued(db, background)
+        flash(request, "Dienst weggehaald.")
+        # Only what you removed yourself can be put back (not an admin's or a swap's doing).
+        request.session[UNDO_KEY] = listing_id
+    return redirect("/mijn")
+
+
+@router.post("/listings/{listing_id}/undo-remove")
+def undo_remove(
+    request: Request,
+    background: BackgroundTasks,
+    listing_id: int,
+    user=Depends(require_user),
+    db=Depends(get_db),
+):
+    if request.session.get(UNDO_KEY) != listing_id:
+        flash(request, "Dienst niet gevonden.", "error")
+        return redirect("/mijn")
+    request.session.pop(UNDO_KEY, None)
     return run_action(
         request,
         db,
         background,
-        listings.remove_listing,
+        listings.undo_remove,
         user,
         listing_id,
-        ok="Dienst weggehaald.",
-        go_to="/mijn",
+        get_settings().now(),
+        ok="Dienst teruggezet.",
+        go_to=f"/mijn#l{listing_id}",
     )
 
 

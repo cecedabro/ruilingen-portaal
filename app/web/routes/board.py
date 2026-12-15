@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import Kind, Notification, User, utcnow
-from app.services import appdata, board, housekeeping, planning
+from app.services import appdata, board, housekeeping, listings, planning
 from app.services.listings import Deal
 from app.web.responses import flash, redirect, render
 from app.web.session import require_user
@@ -76,6 +76,7 @@ def mine(request: Request, user=Depends(require_user), db=Depends(get_db)):
         deal = Deal.of(listing)
         mail = planning.compose(db, settings, deal) if deal else None
         items.append((listing, deal, mail))
+    undo_id = request.session.get("undo")
     return render(
         request,
         "mine.html",
@@ -83,6 +84,7 @@ def mine(request: Request, user=Depends(require_user), db=Depends(get_db)):
         user=user,
         tab="mijn",
         items=items,
+        undo=listings.can_undo_remove(db, user, undo_id, now) if undo_id else None,
         my_offers=board.my_open_offers(db, user, now),
     )
 
