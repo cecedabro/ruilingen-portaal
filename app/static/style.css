@@ -187,6 +187,11 @@ fieldset{border:0;margin:0;padding:0;min-width:0}
 .field>label,.field>legend,.daypick legend{font-size:13px;font-weight:600;color:var(--ink-2);padding:0}
 .field>legend{margin-bottom:6px}
 .opt{margin-left:6px;font-weight:400;color:var(--muted)}
+.req{margin-left:2px;color:var(--bad)}
+/* What's still missing, live above the submit button; red once someone taps the greyed-out button. */
+.need{margin:0 0 -4px;font-size:13px;color:var(--muted)}
+.need.is-bad{color:var(--bad);font-weight:600}
+.btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 select,input,textarea{background:var(--surface);border:1px solid var(--input-line,var(--line));border-radius:var(--r-sm);
   padding:9px 11px;min-width:0;width:100%;min-height:42px}
 textarea{line-height:1.45;resize:vertical}

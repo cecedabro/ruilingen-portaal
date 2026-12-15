@@ -184,6 +184,42 @@ function init(root) {
       history.replaceState(history.state, "", e.target.value === "wanted" ? "/plaatsen?soort=gezocht" : "/plaatsen");
     });
   });
+  // Plaatsen: say live what's still missing and grey out the button until it's all there. The
+  // button stays tappable: tapping it early jumps to the first missing field and turns the
+  // hint red. Without JavaScript the server's message does the same job.
+  root.querySelectorAll("form:has([data-need-submit])").forEach(function (form) {
+    var hint = form.querySelector("[data-need-hint]");
+    var btn = form.querySelector("[data-need-submit]");
+    var tried = false;
+    function missing() {
+      // Fields in a disabled fieldset (the other Geven / Nemen variant) don't count.
+      return Array.from(form.querySelectorAll("[data-need]:not(:disabled)")).filter(function (el) {
+        return el.validity.valueMissing;
+      });
+    }
+    function update() {
+      var list = missing(), names = [];
+      list.forEach(function (el) { if (names.indexOf(el.dataset.need) < 0) names.push(el.dataset.need); });
+      if (!list.length) tried = false;
+      hint.textContent = names.length ? "Nog nodig: " + names.join(", ") : "";
+      hint.hidden = !names.length;
+      hint.classList.toggle("is-bad", tried);
+      btn.setAttribute("aria-disabled", names.length ? "true" : "false");
+      return list;
+    }
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+    form.addEventListener("submit", function (e) {
+      var list = update();
+      if (!list.length) return;
+      e.preventDefault();
+      tried = true;
+      update();
+      list[0].focus();
+      list[0].scrollIntoView({ block: "center" });
+    });
+    update();
+  });
 }
 
 // "Are you sure?" for destructive forms (data-confirm) and single buttons (data-confirm-click).

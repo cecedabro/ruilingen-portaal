@@ -11,13 +11,13 @@
   </div>
   {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
 
-  <div class="field"><label for="fd">Datum</label>
-    <input type="date" id="fd" name="day" required min="{{ today.isoformat() }}" value="{{ form.day or '' }}"></div>
+  <div class="field"><label for="fd">Datum <span class="req" aria-hidden="true">*</span></label>
+    <input type="date" id="fd" name="day" data-need="datum" required min="{{ today.isoformat() }}" value="{{ form.day or '' }}"></div>
 
   <fieldset class="field only-offer" {% if not offer %}disabled{% endif %}>
-    <legend>Soort</legend>
+    <legend>Soort <span class="req" aria-hidden="true">*</span></legend>
     <div class="typepick">
-      {% for t in SHIFT_TYPES %}<label><input type="radio" name="code" value="{{ t }}" {% if form.code == t %}checked{% endif %} required><span>{{ t }}</span></label>{% endfor %}
+      {% for t in SHIFT_TYPES %}<label><input type="radio" name="code" value="{{ t }}" {% if form.code == t %}checked{% endif %} data-need="soort" required><span>{{ t }}</span></label>{% endfor %}
     </div>
   </fieldset>
   <fieldset class="field only-offer" {% if not offer %}disabled{% endif %}>
@@ -44,8 +44,8 @@
     </div>
   </fieldset>
   <fieldset class="grid2 only-offer" {% if not offer %}disabled{% endif %}>
-    <div class="field"><label for="fs">Begin</label><input type="time" id="fs" name="start" required value="{{ form.start or '' }}"></div>
-    <div class="field"><label for="fe">Eind</label><input type="time" id="fe" name="end" required value="{{ form.end or '' }}"></div>
+    <div class="field"><label for="fs">Begin <span class="req" aria-hidden="true">*</span></label><input type="time" id="fs" name="start" data-need="begintijd" required value="{{ form.start or '' }}"></div>
+    <div class="field"><label for="fe">Eind <span class="req" aria-hidden="true">*</span></label><input type="time" id="fe" name="end" data-need="eindtijd" required value="{{ form.end or '' }}"></div>
   </fieldset>
   <fieldset class="field only-wanted" {% if offer %}disabled{% endif %}>
     <legend>Dagdeel <span class="opt">optioneel</span></legend>
@@ -76,6 +76,8 @@
 
   <div class="field"><label for="fn">Opmerking <span class="opt">optioneel</span></label>
     <textarea id="fn" name="note" rows="2" maxlength="200">{{ form.note or '' }}</textarea></div>
-  <div><button class="btn primary" type="submit">Plaatsen</button></div>
+  {# app.js fills this in live and greys the button until nothing is missing (no JS: the server says it). #}
+  <p class="need" data-need-hint role="status" hidden></p>
+  <div><button class="btn primary" type="submit" data-need-submit>Plaatsen</button></div>
 </form>
 {% endblock %}

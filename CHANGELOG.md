@@ -13,6 +13,10 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none
+- **Plaatsen:** required fields have a red star. Above the button a line says live what's still
+  missing ("Nog nodig: datum, begintijd"), and the button is greyed out until it's complete.
+  Tapping it early jumps to the first missing field and turns the line red. Without JavaScript
+  the server's message works as before.
 - **Board order:** within a day, Geven and Nemen now list shifts by who posted first (so #1, #2,
   #3 read in order) instead of by start time. "Volgorde" in the filter has "Op starttijd" for the
   old order.
