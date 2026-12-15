@@ -18,7 +18,7 @@ from app.models import (
     User,
 )
 from app.services.listings import Deal
-from app.shifts import DAYPARTS
+from app.shifts import DAYPARTS, is_time
 
 FILTER_LETTERS = ("H", "G", "C", "P", "R", "I")  # "H" matches H, HG, PGH, ...; "I" = Inwerk
 MAX_PICKER_WEEKS = 8
@@ -129,9 +129,10 @@ class BoardFilter:
     zaal: str = ""
     vrij: str = ""  # "vrij" = nobody reacted yet, "bezet" = someone did
     dagen: frozenset[date] = frozenset()
+    vanaf: str = ""  # "17:00": only shifts that start at or after this time
 
     @classmethod
-    def parse(cls, soort="", dagdeel="", zaal="", vrij="", dagen=()) -> "BoardFilter":
+    def parse(cls, soort="", dagdeel="", zaal="", vrij="", dagen=(), vanaf="") -> "BoardFilter":
         days = set()
         for value in list(dagen)[: 7 * MAX_PICKER_WEEKS]:
             with contextlib.suppress(ValueError):
@@ -142,11 +143,12 @@ class BoardFilter:
             zaal=" ".join(zaal.split())[:60],
             vrij=vrij if vrij in ("vrij", "bezet") else "",
             dagen=frozenset(days),
+            vanaf=vanaf if is_time(vanaf) else "",
         )
 
     @property
     def active(self) -> bool:
-        return any((self.soort, self.dagdeel, self.zaal, self.vrij, self.dagen))
+        return any((self.soort, self.dagdeel, self.zaal, self.vrij, self.dagen, self.vanaf))
 
     def matches(self, listing: Listing) -> bool:
         types = (listing.shift_type or "") + "".join(listing.wanted_type_list)
@@ -158,7 +160,17 @@ class BoardFilter:
             or (self.vrij == "vrij" and taken)
             or (self.vrij == "bezet" and not taken)
             or (self.dagen and listing.date not in self.dagen)
+            or (self.vanaf and not self.starts_late_enough(listing))
         )
+
+    def starts_late_enough(self, listing: Listing) -> bool:
+        """ "Vanaf 17:00": the shift starts at 17:00 or later on its day. A bare dagdeel counts
+        from its usual start (avond = 18:00); a request without any time stays visible, since
+        it could be any time. An overnight shift counts from its start, not its end."""
+        info = listing.info
+        if not (info.start or info.daypart):
+            return True
+        return info.sort_key >= self.vanaf
 
     def apply(self, listings: list[Listing]) -> list[Listing]:
         return [lst for lst in listings if self.matches(lst)]
