@@ -11,21 +11,16 @@ and stores everything in one SQLite file. There is no separate frontend app, no 
 framework and no API: the browser gets plain HTML, plain forms POST back, and a small
 `app.js` makes navigation feel instant.
 
-```
-phone ──HTTPS──► Cloudflare ──tunnel──► cloudflared ──HTTP──► uvicorn (1 process)
-                                                                 │
-                     ┌───────────────────────────────────────────┤ app/main.py
-                     │ SessionMiddleware   signed cookie → who you are
-                     │ guard               CSRF check, security + cache headers
-                     │ GZip
-                     ▼
-              app/web/routes/*      thin: read the form, call a service, render/redirect
-                     │
-              app/services/*        all business rules (no HTTP), raise UserError
-                     │
-              app/models.py         SQLAlchemy tables
-                     │
-              SQLite file (/data/ruilingen.db on a Longhorn volume)
+```mermaid
+flowchart TD
+    P([phone]) -->|HTTPS| CF[Cloudflare]
+    CF -->|tunnel| CD[cloudflared]
+    CD -->|HTTP| U["uvicorn (1 process)<br/>app/main.py"]
+    U --> M["Middleware<br/>SessionMiddleware: signed cookie, who you are<br/>guard: CSRF check, security + cache headers<br/>GZip"]
+    M --> R["app/web/routes/*<br/>thin: read the form, call a service, render or redirect"]
+    R --> S["app/services/*<br/>all business rules (no HTTP), raise UserError"]
+    S --> D["app/models.py<br/>SQLAlchemy tables"]
+    D --> DB[("SQLite file<br/>/data/ruilingen.db on a Longhorn volume")]
 ```
 
 ## Code map

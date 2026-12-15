@@ -9,17 +9,13 @@
 
 ## How a release reaches the cluster
 
-```
-git tag vX.Y.Z && git push origin vX.Y.Z
-   │
-   ▼  GitHub Actions (.github/workflows/ci.yml): tests, then builds + pushes
-ghcr.io/cecedabro/ruilingen-portaal:X.Y.Z   (also :X.Y and :latest)
-   │
-   ▼  Flux ImageRepository scans ghcr every 5 min; ImagePolicy picks the newest ^X.Y.Z$ (semver >= 0.1.0)
-Flux ImageUpdateAutomation commits the new tag to cecedabro/homelab (author: fluxcdbot)
-   │
-   ▼  normal Flux sync
-namespace ruilingen: pod recreated → migrations run → app starts
+```mermaid
+flowchart TD
+    A["git tag vX.Y.Z<br/>git push origin vX.Y.Z"] --> B["GitHub Actions (ci.yml)<br/>tests, then build + push<br/>ghcr.io/cecedabro/ruilingen-portaal:X.Y.Z<br/>(also :X.Y and :latest)"]
+    B --> C["Flux ImageRepository scans ghcr every 5 min<br/>ImagePolicy picks the newest ^X.Y.Z$ (semver >= 0.1.0)"]
+    C --> D["Flux ImageUpdateAutomation commits the new tag<br/>to cecedabro/homelab (author: fluxcdbot)"]
+    D --> E["normal Flux sync"]
+    E --> F["namespace ruilingen:<br/>pod recreated, migrations run, app starts"]
 ```
 
 - **Deploys are release-only.** Production only takes a full `X.Y.Z` image, built from a
