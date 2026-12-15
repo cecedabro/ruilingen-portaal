@@ -69,6 +69,26 @@ templates.env.globals.update(
 
 THEMES = ("light", "dark", "roze")
 
+# The header colour (--nav) of each theme, for the browser's address bar (<meta theme-color>).
+# tests/test_pwa.py checks these against the tokens in style.css.
+THEME_COLORS = {"light": "#1f2a37", "dark": "#0a0e13", "roze": "#f9e1ea"}
+BACKGROUND_COLOR = "#f4f5f7"  # light --bg, the splash screen of the installed app
+
+
+def app_title(settings) -> str:
+    """The name under the home-screen icon. The test copy says so, so both can sit side by side."""
+    return f"{settings.app_name} test" if settings.environment_label else settings.app_name
+
+
+def pwa_icon(settings, name: str) -> str:
+    """URL of a home-screen icon (icon-192, icon-512, icon-maskable-512, apple-touch-icon);
+    the test copy has its own amber set."""
+    prefix = "test-" if settings.environment_label else ""
+    return f"/static/icons/{prefix}{name}.png?v={templates.env.globals['static_v']}"
+
+
+templates.env.globals.update(app_title=app_title, pwa_icon=pwa_icon, THEME_COLORS=THEME_COLORS)
+
 
 def theme_of(request: Request) -> str:
     """The device's theme from its cookie (light unless it names a known one)."""

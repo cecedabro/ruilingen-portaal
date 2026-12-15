@@ -94,6 +94,12 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none
+- **Home-screen app:** Ruilingen can be added to the home screen as its own app (own window, name
+  and icon): web manifest at `/manifest.webmanifest`, PNG icons, apple-touch-icon, theme colour per
+  theme (the address bar follows the header). The test copy installs as "Ruilingen test" with the
+  amber icon. Deliberately no service worker: every release still arrives at once, nothing works
+  offline. Help has a short "Op je beginscherm" block (iPhone: log in in Safari first). "Manifest
+  changes: none" above means the Kubernetes manifests, not this web manifest.
 
 ## 0.15.1 (2026-12-14)
 - **Beheer, Zalen en werkplekken:** clearer and in the theme colour: a short explanation of what it is
