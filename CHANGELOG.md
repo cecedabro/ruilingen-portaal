@@ -13,6 +13,9 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none
+- **Time filter:** the filter on Geven and Nemen has a "Vanaf" time (e.g. 17:00): only shifts
+  that start at or after it. A bare dagdeel counts from its usual start; a request without any
+  time stays visible.
 
 ## 0.16.0 (2026-12-15)
 - **Test copy:** optional `ENVIRONMENT_LABEL` setting shows a banner on every page (empty = none).

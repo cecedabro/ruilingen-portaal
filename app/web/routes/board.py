@@ -29,6 +29,7 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         q.get("zaal", ""),
         q.get("vrij", ""),
         q.getlist("dag"),
+        q.get("vanaf", ""),
     )
     everything = board.open_listings(db, kind, now)
     ranks = board.posting_ranks(everything)

@@ -26,6 +26,7 @@
     <div class="fgrid">
       <label>Soort<select name="soort"><option value="">Alle</option>{% for k in ["H", "G", "C", "P", "R", "I"] %}<option value="{{ k }}" {% if flt.soort == k %}selected{% endif %}>{{ k }} · {{ PARTS[k].split(" ")[0] }}</option>{% endfor %}</select></label>
       <label>Dagdeel<select name="dagdeel"><option value="">Hele dag</option>{% for p in DAYPARTS %}<option {% if flt.dagdeel == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
+      <label>Vanaf<input type="time" name="vanaf" value="{{ flt.vanaf }}"></label>
       <label>Zaal<select name="zaal"><option value="">Alle</option>{% for h in halls %}<option {% if flt.zaal | lower == h | lower %}selected{% endif %}>{{ h }}</option>{% endfor %}</select></label>
       <label>Volgorde<select name="volgorde"><option value="">Op datum</option><option value="geplaatst" {% if posted_order %}selected{% endif %}>Eerst geplaatst</option></select></label>
       <label>Beschikbaar<select name="vrij"><option value="">Alles</option><option value="vrij" {% if flt.vrij == "vrij" %}selected{% endif %}>Nog vrij</option><option value="bezet" {% if flt.vrij == "bezet" %}selected{% endif %}>Al gereageerd</option></select></label>

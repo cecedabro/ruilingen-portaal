@@ -8,6 +8,7 @@ from app.db import SessionLocal
 from app.models import (
     Listing,
 )
+from app.services.board import BoardFilter
 from tests.helpers import (
     TODAY,
     offer,
@@ -117,6 +118,28 @@ def test_filter_on_specific_days(people):
     page = s_client.get("/aangeboden").text
     assert f'value="{d1}"' in page  # offered in the picker
     assert shown(s_client, "?dag=not-a-date") == {"one", "two", "three"}
+
+
+def test_filter_from_a_time(people):
+    _, d = people["daan"]
+    offer(d, 1, "H", start="09:00", end="13:00", note="morning")
+    offer(d, 1, "HG", start="17:00", end="23:00", note="five")
+    offer(d, 2, "G", start="22:30", end="01:00", note="night")
+    _, s_client = people["sanne"]
+    assert shown(s_client, "?vanaf=17:00") == {"five", "night"}  # 17:00 itself counts
+    assert shown(s_client, "?vanaf=17:01") == {"night"}  # overnight: from its start
+    assert shown(s_client, "?vanaf=25:00") == {"morning", "five", "night"}  # junk is ignored
+    page = s_client.get("/aangeboden?vanaf=17:00").text
+    assert 'name="vanaf" value="17:00"' in page
+    assert "2 van 3" in page  # counts as an active filter
+
+
+def test_time_filter_on_requests_without_times():
+    flt = BoardFilter.parse(vanaf="17:00")
+    day = TODAY + timedelta(days=1)
+    assert flt.matches(Listing(date=day, daypart="avond"))  # avond starts 18:00
+    assert not flt.matches(Listing(date=day, daypart="middag"))
+    assert flt.matches(Listing(date=day))  # no time at all: could be any time, keep it
 
 
 def test_posting_time_not_shown_on_board(people):
