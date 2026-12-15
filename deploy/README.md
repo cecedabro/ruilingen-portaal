@@ -137,12 +137,20 @@ Rehearse it on the test copy first (same steps in `ruilingen-test`, with
 **Before:** in OpenBao, `secret/ruilingen/db` exists; in homelab, `postgres.yaml`,
 `externalsecret-db.yaml`, the new `externalsecret.yaml` and the network policy are applied and
 `ruilingen-db-0` is Ready. The app keeps running on SQLite meanwhile (its Deployment still has
-the old `DATABASE_URL`).
+the old `DATABASE_URL`). The database's NetworkPolicy only lets in the app pods and pods
+labelled `ruilingen-db-client=true` (the move Job, Homelab's `pg_dump` job); outgoing traffic
+isn't restricted, so the Job can resolve names and pull its image.
 
 1. Post the "down" message ([runbook](../docs/runbook.md#messages-to-colleagues)).
 2. Stop Flux from undoing the next steps, and stop the app:
    `flux suspend kustomization <name>` and `kubectl -n ruilingen scale deploy/ruilingen --replicas=0`.
-3. Move the data: set the release image in
+3. **Wait until the old volume is detached**, or the Job can't mount it (it's ReadWriteOnce):
+   ```bash
+   kubectl -n ruilingen get pods                       # no ruilingen-… app pod left
+   kubectl get volumeattachments | grep "$(kubectl -n ruilingen get pvc ruilingen-data -o jsonpath='{.spec.volumeName}')"
+   ```
+   The second command prints nothing once it's detached (Longhorn's UI shows "Detached").
+4. Move the data (only now, and before the new app version starts): set the release image in
    [move-from-sqlite-job.yaml](homelab/apps/ruilingen/move-from-sqlite-job.yaml) and
    ```bash
    kubectl -n ruilingen apply -f move-from-sqlite-job.yaml
@@ -150,9 +158,9 @@ the old `DATABASE_URL`).
    ```
    It ends with `klopt: elke tabel heeft evenveel rijen`, or with what's wrong; nothing is half
    copied (one transaction). The SQLite file is only read.
-4. Deploy the release with the new Deployment (2 replicas, `DATABASE_URL` from the secret, no
+5. Deploy the release with the new Deployment (2 replicas, `DATABASE_URL` from the secret, no
    `/data`) in homelab, and `flux resume kustomization <name>`.
-5. Check: two pods Ready, `/healthz`, log in, the board shows the shifts, a test reaction works.
+6. Check: two pods Ready, `/healthz`, log in, the board shows the shifts, a test reaction works.
    Post the "back" message.
 
 **Going back (same day only):** scale to 0, deploy the previous image with the old Deployment

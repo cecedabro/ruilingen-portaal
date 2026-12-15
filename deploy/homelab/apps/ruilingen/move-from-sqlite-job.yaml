@@ -1,6 +1,7 @@
 # ONE-OFF: copy the old SQLite database into Postgres (production). Not part of the regular
 # manifests: apply it by hand during the switch (deploy/README.md, "Switching to Postgres"), with
-# the app scaled to 0 so the old volume is free. It creates the schema, copies every table in one
+# the app scaled to 0 and the old volume detached (it's ReadWriteOnce), before the new app
+# version starts. It creates the schema, copies every table in one
 # transaction, compares the row counts and refuses if Postgres already has data. The SQLite file
 # is mounted read-only, so it stays the way back. Label ruilingen-db-client=true lets it reach the
 # database (db-ingress NetworkPolicy); not app=ruilingen, or the Service would send visitors to it.
