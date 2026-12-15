@@ -5,9 +5,11 @@ shift because of it. The one thing worth protecting is the data, and that has th
 
 | Layer | How often | Kept | Where | Covers |
 |---|---|---|---|---|
-| `pg_dump` (Homelab's CronJob) | hourly | see homelab `apps/ruilingen/` | homelab backup volume | bugs, mistakes |
+| `pg_dump` (Homelab's CronJob)* | hourly / daily 03:00 | 72 / 14 | PVC `ruilingen-db-dumps` | bugs, mistakes |
 | Longhorn backup of `ruilingen-db` | nightly 02:00 | 7 | NAS | volume / node loss |
 | Off-site copy | nightly 05:00 | | Backblaze B2 (encrypted) | house / NAS loss |
+
+\* **Provisional** until Homelab confirms the CronJob is live: the details below follow its plan.
 
 Commands below assume `kubectl --context homelab`. The database pod is `ruilingen-db-0`; inside
 it, `$POSTGRES_USER` and `$POSTGRES_DB` are set.
@@ -34,28 +36,45 @@ since the release are lost; the hourly dumps and the Longhorn backup are the fal
 
 ## 3. Data got damaged (bug, wrong click)
 
-Dumps are `pg_dump -Fc` files: one file per hour, restored with `pg_restore`. They contain real
-colleagues: keep a copy you download off shared places and delete it when you're done.
+*Provisional: the dump job's names below follow Homelab's plan; check `apps/ruilingen/` in the
+homelab repo once it's live.* A CronJob in `ruilingen` writes `pg_dump -Fc` files to the PVC
+`ruilingen-db-dumps` (Longhorn, so the nightly NAS/B2 backup carries them too):
 
-1. Pick the last good hour (times are Europe/Amsterdam) from Homelab's backup volume
-   (`apps/ruilingen/` in the homelab repo says where the CronJob writes), and copy that file to
-   your computer as `restore.dump`.
-2. Stop the app. Flux would scale it straight back up, so suspend it first
+- `/dumps/hourly/ruilingen-YYYYmmdd-HH.dump`: every hour, **UTC** (an hour behind Amsterdam in
+  winter, two in summer), the last 72;
+- `/dumps/daily/ruilingen-YYYYmmdd.dump`: from the 03:00 run, the last 14.
+
+Dumps contain real colleagues: don't copy them to shared places.
+
+1. Stop the app. Flux would scale it straight back up, so suspend it first
    (`flux get kustomizations` shows the name):
    `flux suspend kustomization <name>` then
    `kubectl -n ruilingen scale deploy/ruilingen --replicas=0`
-3. Keep what's there now, then put the dump back:
+2. Start a restore pod: it may reach the database (label `ruilingen-db-client=true`), mounts the
+   dumps, and has the database login from the `ruilingen-db` Secret:
    ```bash
-   kubectl -n ruilingen exec ruilingen-db-0 -- sh -c \
-     'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > broken-$(date +%Y%m%d-%H%M).dump
-   kubectl -n ruilingen cp restore.dump ruilingen-db-0:/tmp/restore.dump
-   kubectl -n ruilingen exec ruilingen-db-0 -- sh -c \
-     'pg_restore --clean --if-exists --no-owner -U "$POSTGRES_USER" -d "$POSTGRES_DB" /tmp/restore.dump && rm /tmp/restore.dump'
+   kubectl -n ruilingen run restore --rm -it --restart=Never --image=postgres:16.15 \
+     --labels=ruilingen-db-client=true --overrides='{"spec":{
+       "volumes":[{"name":"dumps","persistentVolumeClaim":{"claimName":"ruilingen-db-dumps"}}],
+       "containers":[{"name":"restore","image":"postgres:16.15","stdin":true,"tty":true,
+         "command":["bash"],"envFrom":[{"secretRef":{"name":"ruilingen-db"}}],
+         "env":[{"name":"PGHOST","value":"ruilingen-db"}],
+         "volumeMounts":[{"name":"dumps","mountPath":"/dumps"}]}]}}'
    ```
+3. Inside it: find the last good hour, keep what's there now, then restore:
+   ```bash
+   export PGUSER=$POSTGRES_USER PGPASSWORD=$POSTGRES_PASSWORD PGDATABASE=$POSTGRES_DB
+   ls -l /dumps/hourly/ | tail -24
+   pg_dump -Fc > /tmp/broken.dump        # only lives as long as this pod; copy it out if you want it
+   pg_restore --clean --if-exists --no-owner -d "$PGDATABASE" /dumps/hourly/ruilingen-YYYYmmdd-HH.dump
+   exit
+   ```
+   A dump on your own computer (the one from "Before something risky"): from a second terminal,
+   `kubectl -n ruilingen cp ruilingen-…-voor-release.dump restore:/tmp/restore.dump`, and
+   restore `/tmp/restore.dump`.
 4. Start again: `kubectl -n ruilingen scale deploy/ruilingen --replicas=2` and
    `flux resume kustomization <name>`. Check `/healthz` and the board.
 5. Everything since that hour is gone: tell colleagues to check their swaps from after it.
-   Delete `broken-….dump` later, once you're sure.
 
 **Before something risky** (a release with a schema change, a big Beheer change), take a dump
 you can go back to:
@@ -63,6 +82,8 @@ you can go back to:
 kubectl -n ruilingen exec ruilingen-db-0 -- sh -c \
   'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > ruilingen-$(date +%Y%m%d-%H%M)-voor-release.dump
 ```
+It holds real colleagues' data: keep it on your own computer only and delete it once the
+release has proven itself.
 
 ## 4. Practise once
 

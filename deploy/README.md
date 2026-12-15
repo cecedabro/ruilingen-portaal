@@ -130,42 +130,49 @@ When a release needs one (new env var, new secret key, different port/probe, ...
 ## Switching to Postgres (once)
 
 Until the release that brings Postgres, the app kept everything in a SQLite file on the
-`ruilingen-data` volume. The switch, about 15 minutes, announced to colleagues beforehand.
-Rehearse it on the test copy first (same steps in `ruilingen-test`, with
-[homelab-test/…/move-from-sqlite-job.yaml](homelab-test/apps/ruilingen-test/move-from-sqlite-job.yaml)).
+`ruilingen-data` volume. The switch takes about 15 minutes of downtime, announced to colleagues
+beforehand. It's done first on the test copy, then the same way in production.
 
-**Before:** in OpenBao, `secret/ruilingen/db` exists; in homelab, `postgres.yaml`,
-`externalsecret-db.yaml`, the new `externalsecret.yaml` and the network policy are applied and
-`ruilingen-db-0` is Ready. The app keeps running on SQLite meanwhile (its Deployment still has
-the old `DATABASE_URL`). The database's NetworkPolicy only lets in the app pods and pods
-labelled `ruilingen-db-client=true` (the move Job, Homelab's `pg_dump` job); outgoing traffic
-isn't restricted, so the Job can resolve names and pull its image.
+**The rule:** the app's Deployment goes to **0 replicas before the image changes**, so the new
+image never runs with the old manifest (old SQLite `DATABASE_URL`) and the old image never runs
+on Postgres. The move Job runs in between, by hand.
 
-1. Post the "down" message ([runbook](../docs/runbook.md#messages-to-colleagues)).
-2. Stop Flux from undoing the next steps, and stop the app:
-   `flux suspend kustomization <name>` and `kubectl -n ruilingen scale deploy/ruilingen --replicas=0`.
-3. **Wait until the old volume is detached**, or the Job can't mount it (it's ReadWriteOnce):
+**Before:** OpenBao has `secret/ruilingen/db` (test: `ruilingen/test-db`); the database
+(`postgres.yaml`, `externalsecret-db.yaml`) and its network policy are live and `ruilingen-db-0`
+is Ready. The database only lets in the app pods and pods labelled `ruilingen-db-client=true`
+(the move Job, the `pg_dump` job); outgoing traffic isn't restricted, so the Job can resolve
+names and pull its image.
+
+1. **Down, on the new manifest.** Post the "down" message
+   ([runbook](../docs/runbook.md#messages-to-colleagues)). In homelab, commit the new Deployment
+   from `deploy/homelab/` (no SQLite `DATABASE_URL`, no `/data`) **with `replicas: 0`**, and the
+   new `ruilingen-app` ExternalSecret that builds `DATABASE_URL`. Flux applies it: the app is
+   down from here.
+2. **The new image arrives at 0 replicas.** Production: tag the release (test: merge into `dev`);
+   Flux writes the new image tag into the Deployment, which stays at 0.
+3. **Wait until the old volume is detached**, or the Job can't mount it (ReadWriteOnce):
    ```bash
    kubectl -n ruilingen get pods                       # no ruilingen-… app pod left
    kubectl get volumeattachments | grep "$(kubectl -n ruilingen get pvc ruilingen-data -o jsonpath='{.spec.volumeName}')"
    ```
    The second command prints nothing once it's detached (Longhorn's UI shows "Detached").
-4. Move the data (only now, and before the new app version starts): set the release image in
-   [move-from-sqlite-job.yaml](homelab/apps/ruilingen/move-from-sqlite-job.yaml) and
+4. **Move the data.** Put the new image tag (the one Flux just set) in
+   [move-from-sqlite-job.yaml](homelab/apps/ruilingen/move-from-sqlite-job.yaml) (test:
+   [the test copy's](homelab-test/apps/ruilingen-test/move-from-sqlite-job.yaml)) and run it:
    ```bash
    kubectl -n ruilingen apply -f move-from-sqlite-job.yaml
    kubectl -n ruilingen logs -f job/ruilingen-move-from-sqlite
    ```
-   It ends with `klopt: elke tabel heeft evenveel rijen`, or with what's wrong; nothing is half
-   copied (one transaction). The SQLite file is only read.
-5. Deploy the release with the new Deployment (2 replicas, `DATABASE_URL` from the secret, no
-   `/data`) in homelab, and `flux resume kustomization <name>`.
-6. Check: two pods Ready, `/healthz`, log in, the board shows the shifts, a test reaction works.
-   Post the "back" message.
+   It creates the tables, copies everything in one transaction and ends with
+   `klopt: elke tabel heeft evenveel rijen`, or with what's wrong (then nothing was copied; the
+   SQLite file is only read).
+5. **Up.** Commit `replicas: 2` in homelab. Check: two pods `1/1 Running`, `/healthz`, log in,
+   the board shows the shifts, a test reaction works. Post the "back" message.
 
-**Going back (same day only):** scale to 0, deploy the previous image with the old Deployment
-(SQLite on `ruilingen-data`). Anything entered on Postgres in the meantime is lost.
-**Two weeks later:** delete `ruilingen-data` (the PVC and `pvc.yaml`).
+**Going back (same day only):** Deployment to 0, then the previous image with the old
+Deployment (SQLite on `ruilingen-data`). Anything entered on Postgres in the meantime is lost.
+**Afterwards:** the old `ruilingen-data` PVC stays until the owner says the move worked (about
+two weeks); then delete it and `pvc.yaml`.
 
 ## Enabling notification mail
 
