@@ -10,6 +10,11 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **Manifest changes**: must be made in the homelab repo (`apps/ruilingen/`) as well.
 
 ## Unreleased
+- Schema change: none
+- New secret keys: none
+- Manifest changes: none
+
+## 0.16.0 (2026-12-15)
 - **Test copy:** optional `ENVIRONMENT_LABEL` setting shows a banner on every page (empty = none).
   Reference manifests for a separate test deployment are in `deploy/homelab-test/`.
 - **Guessing is slowed down:** after 10 failed tries in 10 minutes from one IP, `/join/<code>` and
@@ -30,7 +35,19 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   `requirements.lock`, so production gets exactly what test ran. Release and hotfix steps are in
   `deploy/README.md`.
 - **Docs for newcomers:** README and CONTRIBUTING rewritten: run it locally step by step, a first
-  tour, where things go, styling rules.
+  tour, where things go, styling rules, and the day-to-day git workflow (branch → pull request into
+  `dev` → test copy → release), with fixes for common git mix-ups. Pull requests get a template.
+- **Release process:** the first release made the new way (release pull request `dev` → `main`,
+  then the tag). Production's manifests are unchanged; only the test copy follows `dev`.
+- Schema change: none
+- New secret keys: none
+- Manifest changes: none
+
+## 0.15.1 (2026-12-14)
+- **Beheer, Zalen en werkplekken:** clearer and in the theme colour: a short explanation of what it is
+  for, labelled steps (Zalen, Werkplekken voor alle zalen, Standaardtijden), tinted pills.
+- **Roze thema** is colours and shapes only now: the tab bar sits where it does in the light theme.
+  The header button now cycles moon (dark) → sun (roze) → heart (light) → moon.
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none
@@ -63,15 +80,6 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   - Wording: "Account" is "Profiel" everywhere; Help tells you to ask in the group chat who the
     beheerder is; clearer hint under "In elke zaal"; a Soort label on "Wat wil je terug?".
   - Beheer's inline style (blocked by our own CSP) is a CSS class now.
-- Schema change: none
-- New secret keys: none
-- Manifest changes: none
-
-## 0.15.1 (2026-12-14)
-- **Beheer, Zalen en werkplekken:** clearer and in the theme colour: a short explanation of what it is
-  for, labelled steps (Zalen, Werkplekken voor alle zalen, Standaardtijden), tinted pills.
-- **Roze thema** is colours and shapes only now: the tab bar sits where it does in the light theme.
-  The header button now cycles moon (dark) → sun (roze) → heart (light) → moon.
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none

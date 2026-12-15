@@ -1,8 +1,22 @@
 # Contributing
 
 Thanks for wanting to help! Ruilingen is a small app used by real colleagues, so every change
-goes through the owner: **only @cecedabro merges pull requests and makes releases.** You can still
+goes through the owner: **only @cecedabro merges pull requests and makes releases.** You can
 change anything you like on your own computer, and propose it with a pull request.
+
+**The short version:** make a branch from `dev`, change things, open a pull request into `dev`.
+The owner reviews it, merges it, tries it on the test copy, and later releases it to the live
+app. You never push to `dev` or `main` yourself, so you can't break anything.
+
+> **Cloned the project before 15 December 2026?** Back then everything happened on `main`. Now
+> work starts from `dev`. Run this once in your project folder:
+> ```bash
+> git fetch origin
+> git switch dev                                    # creates your local dev from GitHub's
+> .venv/bin/pip install -r requirements.lock -e '.[dev]'   # the libraries are pinned now
+> ```
+> Already made changes on your old `main`? Put them on a branch first, see
+> ["I made changes on the wrong branch"](#when-git-gets-in-the-way).
 
 By contributing you agree that your contribution is released under the project's
 [MIT license](LICENSE).
@@ -11,7 +25,9 @@ By contributing you agree that your contribution is released under the project's
 - [A first tour](#a-first-tour)
 - [Where things go](#where-things-go)
 - [Styling](#styling)
-- [Making a change](#making-a-change)
+- [How a change gets to the live app](#how-a-change-gets-to-the-live-app)
+- [Making a change, step by step](#making-a-change-step-by-step)
+- [When git gets in the way](#when-git-gets-in-the-way)
 - [Privacy rules for this repository](#privacy-rules-for-this-repository)
 
 ## Run it on your computer
@@ -23,7 +39,7 @@ no Docker, no database server. The database is a single file that gets created f
 git clone https://github.com/cecedabro/ruilingen-portaal.git
 cd ruilingen-portaal
 python3 -m venv .venv                      # a private Python environment for this project
-.venv/bin/pip install -e '.[dev]'          # the app's libraries, plus the test tools
+.venv/bin/pip install -r requirements.lock -e '.[dev]'   # the app's libraries + test tools
 cp .env.example .env                       # local settings: no real mail, local database
 .venv/bin/alembic upgrade head             # creates ruilingen.db
 .venv/bin/python -m scripts.seed_demo      # optional: made-up colleagues and shifts
@@ -48,7 +64,7 @@ and join with any name.
 own shift.
 
 **On Windows**, use `.venv\Scripts\` instead of `.venv/bin/` (for example
-`.venv\Scripts\pip install -e ".[dev]"`) and `copy` instead of `cp`.
+`.venv\Scripts\pip install -r requirements.lock -e ".[dev]"`) and `copy` instead of `cp`.
 
 **Starting over.** Stop the app, delete `ruilingen.db`, and run the `alembic` and `seed_demo`
 lines again.
@@ -58,7 +74,7 @@ lines again.
 | What you see | What to do |
 |---|---|
 | `python3: command not found`, or a version below 3.12 | install Python from python.org (on a Mac also via Homebrew: `brew install python`) |
-| `No module named …` | run `.venv/bin/pip install -e '.[dev]'` again, from the project folder |
+| `No module named …` | run `.venv/bin/pip install -r requirements.lock -e '.[dev]'` again, from the project folder |
 | `seed_demo` refuses to run | the database already has people in it; start over (see above) |
 | `Address already in use` | the app is already running in another terminal, or use `--port 8001` |
 | The login link says it expired | links are single use and short-lived; run `admin-link` again |
@@ -117,38 +133,102 @@ because the security policy blocks inline styles.
   a class the stylesheet doesn't define.
 - **Lean:** system fonts, no CSS or JavaScript framework, nothing loaded from other websites.
 
-## Making a change
-
-1. **Fork** the repo on GitHub (or create a branch if you have access) and make your change there.
-2. **Check it locally:**
-   ```bash
-   .venv/bin/ruff check . && .venv/bin/ruff format .   # lint + format
-   .venv/bin/pytest -q                                 # tests
-   ```
-3. **Open a pull request** against `dev` (the default branch) and say what you changed and why. Screenshots help
-   for anything visible. CI runs lint, tests and a migration check. CI from first-time
-   contributors waits for the owner's approval before it runs.
-4. **Review:** the owner reviews every pull request (`.github/CODEOWNERS`). A pull request can
-   only be merged with their approval and green CI.
-5. **Test, then release:** a merge into `dev` goes to the test copy (test.ruilingen.app, owner
-   only) within a few minutes. The live app only changes when the owner releases: `dev` is merged
-   into `main` and `main` gets a `vX.Y.Z` tag (see [deploy/README.md](deploy/README.md#releasing)).
+## How a change gets to the live app
 
 ```
-your branch ──PR──► dev ──► test.ruilingen.app
-                     └──release PR──► main ──tag vX.Y.Z──► ruilingen.app
+your branch ──pull request──► dev ──(automatic)──► test.ruilingen.app
+                               │
+                               └──"Release" pull request──► main ──tag vX.Y.Z──► ruilingen.app
 ```
 
-Good to know:
+| Branch | What it is | Who changes it |
+|---|---|---|
+| your branch (e.g. `filter-tijd`) | your work in progress; break it as much as you like | you |
+| `dev` (the default) | finished, reviewed work, waiting to be released | merged pull requests only |
+| `main` | exactly what's live on ruilingen.app | the owner, when releasing |
+
+1. **Your branch → `dev`:** you open a pull request. CI runs the tests and the owner reviews it.
+   When it's merged, the test copy (test.ruilingen.app) updates by itself within a few minutes.
+   The test copy is only open to the owner, so try your change locally first (see above).
+2. **`dev` → `main` → live:** when `dev` has been on the test copy for a while and looks good,
+   the owner releases it: a "Release x.y.z" pull request from `dev` into `main`, then a version
+   tag. Only the tag changes the live app. The steps are in
+   [deploy/README.md](deploy/README.md#releasing).
+
+So a merged pull request is not live yet. That's on purpose: the live app is used during real
+shifts, and every release is tried on the test copy first.
+
+## Making a change, step by step
+
+### Once: get access
+
+- **Colleagues who help regularly:** ask the owner to add you as a collaborator on GitHub (role
+  *Write*). Then you can push branches to this repository. You still can't push to `dev` or
+  `main` directly; those only take reviewed pull requests.
+- **Anyone else:** click **Fork** on GitHub and push your branches to your fork. Pull requests
+  work the same way. CI on a first pull request from a fork waits for the owner's approval.
+
+### Every change
+
+```bash
+# 1. Start from the newest dev
+git switch dev
+git pull
+
+# 2. A branch for this change (short name, what it's about)
+git switch -c filter-tijd
+
+# 3. Change things, try them in the app (http://localhost:8000), then check
+.venv/bin/ruff check . && .venv/bin/ruff format .
+.venv/bin/pytest -q
+
+# 4. Save your work (as often as you like)
+git add -A
+git commit -m "Filter op begintijd"
+
+# 5. Send the branch to GitHub
+git push -u origin filter-tijd        # with a fork: your fork's remote instead of origin
+```
+
+**6. Open the pull request.** GitHub shows a "Compare & pull request" button after the push (or
+run `gh pr create --base dev`). Check that the base branch is **`dev`**. The description template
+asks what you changed and how you tried it. Screenshots help for anything visible.
+
+**7. Review.** CI runs the tests on your pull request; a red cross means something to fix (click
+*Details* to see what). The owner may ask for changes: make them on the same branch, commit and
+`git push` again, and the pull request updates itself.
+
+**8. After the merge.** Clean up and start the next change from the new `dev`:
+```bash
+git switch dev
+git pull
+git branch -d filter-tijd
+```
+
+### Good to know
+- One pull request per change: small ones get reviewed and merged faster.
 - New behaviour gets a test.
 - Changed a dependency in `pyproject.toml`? Regenerate the lock file:
   `uv pip compile pyproject.toml --universal --python-version 3.13 --no-header -o requirements.lock`
   (CI checks it; the image installs exactly what's in the lock file).
 - A database change needs a migration, regenerated schema docs (`python -m scripts.dump_schema`)
-  and a note in `CHANGELOG.md`.
+  and a note in `CHANGELOG.md` under "Unreleased".
 - Screen text is Dutch. Code, comments and docs are English.
-- Not sure whether an idea fits? Open an issue first. Small and boring wins: the app has to
-  work for colleagues on a busy shift, on any phone.
+- Not sure whether an idea fits? Open an issue first, or ask the owner. Small and boring wins:
+  the app has to work for colleagues on a busy shift, on any phone.
+
+## When git gets in the way
+
+| Situation | What to do |
+|---|---|
+| **I made changes on the wrong branch** (`dev` or `main`) and haven't committed | `git switch -c my-change` takes the changes along to a new branch |
+| …and I already committed them on `dev` | `git switch -c my-change` (keeps the commits), then `git switch dev && git reset --hard origin/dev` |
+| …and I already committed them on the old `main` | `git switch -c my-change`, then `git rebase --onto origin/dev origin/main my-change` |
+| **`git push` is refused for `dev` or `main`** | expected: push your own branch and open a pull request |
+| **My pull request says "This branch is out-of-date"** or has conflicts | `git switch my-change && git pull origin dev`, fix the files git marks, `git add -A && git commit`, `git push` |
+| **CI is red** | open *Details* on the pull request; run the same check locally (`ruff`, `pytest`) |
+| **I want to throw my local changes away** | `git restore .` (changed files) or `git switch dev && git branch -D my-change` (a whole branch) |
+| **`git pull` says the branches have diverged** on `dev` | you have commits on `dev` that belong on a branch: see the second row |
 
 ## Privacy rules for this repository
 
