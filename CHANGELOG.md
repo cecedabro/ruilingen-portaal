@@ -27,6 +27,7 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
   for a scrollbar (the space for it is always reserved).
 - **Test favicon:** the test copy has an amber icon (same colour as its banner), so its tab
   can't be mistaken for the live app.
+- **Cards:** a bit more space between the "ruil" label and the shift-type pill.
 
 ## 0.16.0 (2026-12-15)
 - **Test copy:** optional `ENVIRONMENT_LABEL` setting shows a banner on every page (empty = none).
