@@ -52,8 +52,6 @@ def test_posting_order_is_per_day(people):
     assert page.index("first-on-day") < page.index("second-on-day") < page.index("other-day")
     assert page.count(">#1<") == 2 and page.count(">#2<") == 1
     assert page.index(">#1<") < page.index(">#2<") < page.rindex(">#1<")
-    page = s_client.get("/aangeboden?volgorde=geplaatst").text  # flat list, oldest posting first
-    assert page.index("other-day") < page.index("first-on-day") < page.index("second-on-day")
     assert ">#2<" in s_client.get("/aangeboden?soort=HG").text  # filtering doesn't renumber
 
     with SessionLocal() as db:
@@ -61,14 +59,19 @@ def test_posting_order_is_per_day(people):
     assert sorted(ranks.values()) == [1, 1, 2]
 
 
-def test_board_is_ordered_by_shift_date_and_time(people):
+def test_board_is_ordered_by_date_then_posting_order(people):
     _, d = people["daan"]
     offer(d, 5, "H", note="later")
-    offer(d, 2, "H", start="19:00", end="23:00", note="avond")
-    offer(d, 2, "H", start="10:00", end="14:00", note="ochtend")
+    offer(d, 2, "H", start="19:00", end="23:00", note="avond")  # posted first
+    offer(d, 2, "H", start="10:00", end="14:00", note="ochtend")  # posted second
     _, s_client = people["sanne"]
     page = s_client.get("/aangeboden").text
+    assert page.index("avond</dd>") < page.index("ochtend</dd>") < page.index("later</dd>")
+    assert page.index(">#1<") < page.index(">#2<")  # the badges now read in order
+    # on request: by shift time within the day
+    page = s_client.get("/aangeboden?volgorde=tijd").text
     assert page.index("ochtend</dd>") < page.index("avond</dd>") < page.index("later</dd>")
+    assert 'value="tijd" selected' in page
 
 
 def test_pending_status_is_visible_to_others(people):
