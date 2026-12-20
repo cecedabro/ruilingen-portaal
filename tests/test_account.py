@@ -159,3 +159,41 @@ def test_remove_email_deletes_it_and_unconfirmed_attempts(people):
     n.post(f"/listings/{listing.id}/react")
     assert mail.outbox == []  # no address, no mail; the bell still works
     assert notifications_for(daan)
+
+
+def test_test_mail_goes_to_your_own_address_and_is_limited(people):
+    _, d = people["daan"]
+    _confirm_email(d, "daan@voorbeeld.nl")
+    assert "Testmail sturen" in d.get("/account").text
+    mail.outbox.clear()
+    r = d.post("/account/email/test", follow_redirects=True)
+    assert "Testmail verstuurd naar daan@voorbeeld.nl" in r.text
+    assert [m["To"] for m in mail.outbox] == ["daan@voorbeeld.nl"]
+    assert "Testmail" in mail.outbox[0]["Subject"]
+
+    for _ in range(2):
+        d.post("/account/email/test")
+    mail.outbox.clear()
+    r = d.post("/account/email/test", follow_redirects=True)
+    assert "Probeer het over 10 minuten opnieuw" in r.text
+    assert mail.outbox == []
+
+
+def test_test_mail_says_so_when_sending_fails(people, monkeypatch):
+    _, d = people["daan"]
+    _confirm_email(d, "daan@voorbeeld.nl")
+
+    def broken(settings, msg):
+        raise OSError("mail server down")
+
+    monkeypatch.setattr(mail, "_deliver", broken)
+    r = d.post("/account/email/test", follow_redirects=True)
+    assert "kon niet worden verstuurd" in r.text
+
+
+def test_no_test_mail_button_without_an_address():
+    d = join(TestClient(app), "Daan Bakker")
+    assert "Testmail sturen" not in d.get("/account").text
+    mail.outbox.clear()
+    d.post("/account/email/test")
+    assert mail.outbox == []

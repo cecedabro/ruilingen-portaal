@@ -18,15 +18,16 @@ MAX_FAILURES = 10
 WINDOW = timedelta(minutes=10)
 
 
-def check(db: Session, bucket: str, ip: str) -> None:
-    """Raise if this address has failed too often in the last few minutes."""
+def check(db: Session, bucket: str, ip: str, limit: int = MAX_FAILURES) -> None:
+    """Raise if this address has failed too often in the last few minutes. Other buckets
+    reuse it with their own key and limit (the test mail counts per person, not per IP)."""
     since = utcnow() - WINDOW
     failures = db.scalar(
         select(func.count(LoginFailure.id)).where(
             LoginFailure.bucket == bucket, LoginFailure.ip == ip, LoginFailure.at > since
         )
     )
-    if failures >= MAX_FAILURES:
+    if failures >= limit:
         raise UserError("Te veel pogingen. Probeer het over een paar minuten opnieuw.")
 
 
