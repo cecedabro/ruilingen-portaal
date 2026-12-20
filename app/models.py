@@ -367,6 +367,6 @@ class LoginFailure(Base):
     __table_args__ = (Index("ix_login_failures_key", "bucket", "ip", "at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    bucket: Mapped[str] = mapped_column(String(10))  # "join" or "login"
+    bucket: Mapped[str] = mapped_column(String(10))  # "join", "login" or "testmail"
     ip: Mapped[str] = mapped_column(String(45))
     at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
