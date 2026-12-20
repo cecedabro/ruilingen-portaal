@@ -5,11 +5,11 @@ shift because of it. The one thing worth protecting is the data, and that has th
 
 | Layer | How often | Kept | Where | Covers |
 |---|---|---|---|---|
-| `pg_dump` (Homelab's CronJob)* | hourly / daily 03:00 | 72 / 14 | PVC `ruilingen-db-dumps` | bugs, mistakes |
+| `pg_dump` (Homelab's CronJob `ruilingen-db-dump`) | hourly / daily 03:00 | 72 / 14 | PVC `ruilingen-db-dumps` | bugs, mistakes |
 | Longhorn backup of `ruilingen-db` | nightly 02:00 | 7 | NAS | volume / node loss |
 | Off-site copy | nightly 05:00 | | Backblaze B2 (encrypted) | house / NAS loss |
 
-\* **Provisional** until Homelab confirms the CronJob is live: the details below follow its plan.
+File names are in UTC; each dump is checked with `pg_restore --list` before it's kept.
 
 Commands below assume `kubectl --context homelab`. The database pod is `ruilingen-db-0`; inside
 it, `$POSTGRES_USER` and `$POSTGRES_DB` are set.
@@ -36,8 +36,7 @@ since the release are lost; the hourly dumps and the Longhorn backup are the fal
 
 ## 3. Data got damaged (bug, wrong click)
 
-*Provisional: the dump job's names below follow Homelab's plan; check `apps/ruilingen/` in the
-homelab repo once it's live.* A CronJob in `ruilingen` writes `pg_dump -Fc` files to the PVC
+The CronJob `ruilingen-db-dump` in `ruilingen` writes `pg_dump -Fc` files to the PVC
 `ruilingen-db-dumps` (Longhorn, so the nightly NAS/B2 backup carries them too):
 
 - `/dumps/hourly/ruilingen-YYYYmmdd-HH.dump`: every hour, **UTC** (an hour behind Amsterdam in

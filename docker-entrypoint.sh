@@ -1,5 +1,7 @@
 #!/bin/sh
 set -e
+# A new pod is refused by the database for a few seconds (network policy catching up).
+python -m app.cli wait-for-db 60
 # Bring the database schema up to date before starting. With two pods starting at once, the
 # second waits for the first (a Postgres advisory lock in migrations/env.py) and then finds
 # nothing left to do. A rolling deploy briefly runs the old release next to the new one, so
