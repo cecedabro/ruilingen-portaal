@@ -38,7 +38,7 @@ docker compose up -d db                              # local Postgres (+ ruiling
   changes**, even when "none".
   - A schema change means a rollback needs a DB restore: say so.
   - A new required secret key must be added to OpenBao `ruilingen/app` before the release
-    (`SESSION_SECRET` and `PLANNING_EMAIL` exist; `DATABASE_URL` is built from `ruilingen/db`
+    (`SESSION_SECRET`, `PLANNING_EMAIL`, `SMTP_USERNAME` and `SMTP_PASSWORD` exist; `DATABASE_URL` is built from `ruilingen/db`
     by the ExternalSecret): tell the owner, or the pod won't start.
   - A manifest change needs updating `deploy/homelab/` and telling the owner to change homelab.
 
@@ -53,8 +53,9 @@ docker compose up -d db                              # local Postgres (+ ruiling
 - Behind a Cloudflare tunnel: keep `--proxy-headers --forwarded-allow-ips='*'` in
   docker-entrypoint.sh. `request.client.host` is the real client IP (from X-Forwarded-For);
   use it for any per-IP rate limiting.
-- `BASE_URL=https://ruilingen.app`, `MAIL_BACKEND=none` in production for now: features that
-  need mail must degrade gracefully when `settings.mail_enabled` is false.
+- `BASE_URL=https://ruilingen.app`. Production sends mail (`MAIL_BACKEND=smtp`, Resend; SMTP keys
+  in OpenBao `ruilingen/app`), but features that need mail must still degrade gracefully when
+  `settings.mail_enabled` is false (local, test copy).
 - Migrations run at container start and only go forward. A rolling deploy runs the old release
   next to the new one, so every migration must also work for the previous release: add a column
   first (nullable or with a default), stop using it in one release, drop it in a later one.

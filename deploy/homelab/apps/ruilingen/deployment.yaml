@@ -39,27 +39,27 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ruilingen
-          image: ghcr.io/cecedabro/ruilingen-portaal:0.2.0 # {"$imagepolicy": "flux-system:ruilingen"}
+          image: ghcr.io/cecedabro/ruilingen-portaal:0.17.0 # {"$imagepolicy": "flux-system:ruilingen"}
           ports:
             - name: http
               containerPort: 8000
           env:
             - name: BASE_URL
               value: https://ruilingen.app
-            # Mail is optional: without it people join via the group link with just a name,
-            # and the optional notification email is hidden. To enable: set "smtp", uncomment the
-            # SMTP_* lines and put SMTP_USERNAME/SMTP_PASSWORD in OpenBao.
+            # Mail is on in production (Resend). Without it ("none") people join via the group
+            # link with just a name, and the optional notification email is hidden.
+            # SMTP_USERNAME/SMTP_PASSWORD come from OpenBao via the ruilingen-app Secret.
             - name: MAIL_BACKEND
-              value: none
-              # - name: MAIL_FROM
-              #   value: Ruilingen <noreply@ruilingen.app>
-              # - name: SMTP_HOST
-              #   value: smtp.resend.com
-              # - name: SMTP_PORT
-              #   value: "587"
+              value: smtp
+            - name: MAIL_FROM
+              value: Ruilingen.app <noreply@ruilingen.app>
+            - name: SMTP_HOST
+              value: smtp.resend.com
+            - name: SMTP_PORT
+              value: "587"
           envFrom:
             - secretRef:
-                name: ruilingen-app  # SESSION_SECRET, PLANNING_EMAIL, DATABASE_URL
+                name: ruilingen-app  # SESSION_SECRET, PLANNING_EMAIL, SMTP_*, DATABASE_URL
           volumeMounts:
             - name: tmp
               mountPath: /tmp
