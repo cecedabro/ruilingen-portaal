@@ -10,6 +10,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **Manifest changes**: must be made in the homelab repo (`apps/ruilingen/`) as well.
 
 ## Unreleased
+
+## 0.17.0 (2026-12-20)
 - Schema change: **yes, the database moves from SQLite to Postgres.** The data is copied once
   with `migrate-from-sqlite` (deploy/README.md, "Switching to Postgres"). Rollback: the previous
   image on the untouched SQLite volume, the same day; anything entered on Postgres is lost.
