@@ -12,7 +12,6 @@ from sqlalchemy import func, select
 from app.config import get_settings
 from app.db import SessionLocal
 from app.models import Kind, Listing, Reaction, User, utcnow
-from app.services import local_today
 
 PEOPLE = [
     "Sanne de Vries",
@@ -32,7 +31,7 @@ def email_for(name: str) -> str:
 
 def main() -> None:
     settings = get_settings()
-    today = local_today(settings)
+    today = settings.today()
     now = utcnow()
     with SessionLocal() as db:
         if db.scalar(select(func.count(User.id))):

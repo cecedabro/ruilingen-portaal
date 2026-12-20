@@ -1,0 +1,91 @@
+# One-off load test INSIDE the cluster, against the TEST copy's Service (no Cloudflare tunnel),
+# to measure the app + Postgres on the homelab itself. Only ever namespace ruilingen-test: never
+# point this at the ruilingen namespace or ruilingen.app. Not part of the homelab repo / Flux:
+# apply it by hand, it cleans itself up an hour after it finishes. Steps: loadtest/README.md.
+#
+# Needs, in namespace ruilingen-test (created by the README's commands):
+#   ConfigMap ruilingen-loadtest   locustfile.py
+#   Secret    ruilingen-load-users users.json (from scripts/seed_load.py; one-time login tokens)
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: ruilingen-loadtest
+  namespace: ruilingen-test
+  labels:
+    app: ruilingen-loadtest
+spec:
+  backoffLimit: 0 # a retry would reuse spent login tokens
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: ruilingen-loadtest
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+        runAsGroup: 10002
+        seccompProfile:
+          type: RuntimeDefault
+      # Prefer another node than the app, so the load generator doesn't eat the app's CPU.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    app: ruilingen-test
+      containers:
+        - name: locust
+          image: locustio/locust:2.48.0 # same version as loadtest/requirements.txt
+          args:
+            - -f
+            - /load/locustfile.py
+            - --host
+            - http://ruilingen-test.ruilingen-test.svc.cluster.local
+            - --headless
+            - --only-summary
+          env:
+            - name: USERS_FILE
+              value: /users/users.json
+            # The profile (see locustfile.py): 50 users, 10 s ramp, 3 min hold, 1-4 s think time.
+            - name: RAMP
+              value: "10"
+            - name: HOLD
+              value: "180"
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: script
+              mountPath: /load
+              readOnly: true
+            - name: users
+              mountPath: /users
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: 500m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+      volumes:
+        - name: script
+          configMap:
+            name: ruilingen-loadtest
+        - name: users
+          secret:
+            secretName: ruilingen-load-users
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi

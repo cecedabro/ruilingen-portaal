@@ -2,15 +2,22 @@
 
 from datetime import date, datetime, timedelta
 
-from sqlalchemy import delete, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.config import Settings
+from app.db import CLEANUP_LOCK
 from app.models import Listing, ListingStatus, LoginToken, Notification, User, utcnow
+from app.services import ratelimit
 
 
 def cleanup(db: Session, settings: Settings, today: date) -> None:
-    """Runs every few hours (see main.py). Reactions go with their listing (cascade)."""
+    """Runs every few hours (see main.py). Reactions go with their listing (cascade).
+    Each app pod runs this loop; whichever gets the lock first does the work, the other skips
+    this round (the lock is released at the commit)."""
+    if not db.scalar(select(func.pg_try_advisory_xact_lock(CLEANUP_LOCK))):
+        db.rollback()
+        return
     keep = timedelta(days=settings.retention_days)
     db.execute(delete(Listing).where(Listing.date < today - keep))
     db.execute(
@@ -30,6 +37,7 @@ def cleanup(db: Session, settings: Settings, today: date) -> None:
             )
         )
     db.execute(delete(LoginToken).where(LoginToken.expires_at < utcnow() - timedelta(days=1)))
+    ratelimit.forget_old(db)
     db.commit()
 
 

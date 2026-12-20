@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     TypeDecorator,
+    func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -33,20 +34,20 @@ def utcnow() -> datetime:
 
 
 class UTCDateTime(TypeDecorator):
-    """Stores naive UTC in SQLite, always hands back timezone-aware UTC datetimes."""
+    """`timestamptz`: refuses naive datetimes, always hands back timezone-aware UTC."""
 
-    impl = DateTime
+    impl = DateTime(timezone=True)
     cache_ok = True
 
     def process_bind_param(self, value, dialect):
         if value is not None:
             if value.tzinfo is None:
                 raise ValueError("naive datetime")
-            value = value.astimezone(UTC).replace(tzinfo=None)
+            value = value.astimezone(UTC)
         return value
 
     def process_result_value(self, value, dialect):
-        return value.replace(tzinfo=UTC) if value is not None else None
+        return value.astimezone(UTC) if value is not None else None
 
 
 class Kind(StrEnum):
@@ -80,11 +81,14 @@ class User(Base):
     """A colleague. Joins with just a name via an invite link."""
 
     __tablename__ = "users"
+    # Names are how colleagues recognise each other: unique, ignoring capitals. members.check_name
+    # gives the friendly message; this catches two people joining with one name at once.
+    __table_args__ = (Index("uq_users_name_lower", func.lower(text("name")), unique=True),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     # Optional, only for notification mails; set once the address is verified.
     email: Mapped[str | None] = mapped_column(String(254), unique=True)
-    name: Mapped[str] = mapped_column(String(80))  # unique (case-insensitive), checked in code
+    name: Mapped[str] = mapped_column(String(80))  # unique, ignoring capitals (see above)
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)  # inactive = can't log in
     email_notifications: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -100,7 +104,7 @@ class User(Base):
         String(12), default="aangeboden", server_default="aangeboden"
     )
     # False until the "Nieuw hier?" banner has been opened or closed.
-    help_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("0"))
+    help_seen: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
 
     @property
     def first_name(self) -> str:
@@ -240,7 +244,7 @@ class Reaction(Base):
             "listing_id",
             "user_id",
             unique=True,
-            sqlite_where=text("status = 'pending'"),
+            postgresql_where=text("status = 'pending'"),
         ),
     )
 
@@ -353,3 +357,16 @@ class InviteLink(Base):
         if self.max_uses is not None and self.uses >= self.max_uses:
             return "vol"
         return "actief"
+
+
+class LoginFailure(Base):
+    """A failed invite-code or login-link attempt, for the per-IP slow-down (ratelimit.py).
+    In the database rather than in memory, so every app pod counts the same attempts."""
+
+    __tablename__ = "login_failures"
+    __table_args__ = (Index("ix_login_failures_key", "bucket", "ip", "at"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    bucket: Mapped[str] = mapped_column(String(10))  # "join" or "login"
+    ip: Mapped[str] = mapped_column(String(45))
+    at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

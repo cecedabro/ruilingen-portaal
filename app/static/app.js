@@ -19,6 +19,12 @@ function init(root) {
   // remembers it in a cookie the server also reads.
   var NEXT = { light: "dark", dark: "roze", roze: "light" };
   var LABEL = { light: "Donker thema", dark: "Roze thema", roze: "Licht thema" };
+  // The browser's address bar follows the header colour of the theme.
+  function syncThemeColor() {
+    var meta = document.querySelector('meta[name="theme-color"]');
+    var header = document.querySelector("header.top");
+    if (meta && header) meta.content = getComputedStyle(header).backgroundColor;
+  }
   root.querySelectorAll("[data-theme-toggle]").forEach(function (btn) {
     btn.addEventListener("click", function (e) {
       e.preventDefault();
@@ -27,9 +33,10 @@ function init(root) {
       var next = NEXT[html.dataset.theme] || "dark";
       // Cross-fade to the new colours where the browser can (Chrome, Safari 18+).
       if (document.startViewTransition && !reducedMotion()) {
-        document.startViewTransition(function () { html.dataset.theme = next; });
+        document.startViewTransition(function () { html.dataset.theme = next; syncThemeColor(); });
       } else {
         html.dataset.theme = next;
+        syncThemeColor();
       }
       document.cookie = "theme=" + next + "; max-age=31536000; path=/; samesite=lax" + secure;
       btn.setAttribute("aria-label", LABEL[next]);
@@ -183,6 +190,42 @@ function init(root) {
       form.querySelectorAll(".flash.error, .overnight-hint").forEach(function (n) { n.hidden = true; });
       history.replaceState(history.state, "", e.target.value === "wanted" ? "/plaatsen?soort=gezocht" : "/plaatsen");
     });
+  });
+  // Plaatsen: say live what's still missing and grey out the button until it's all there. The
+  // button stays tappable: tapping it early jumps to the first missing field and turns the
+  // hint red. Without JavaScript the server's message does the same job.
+  root.querySelectorAll("form:has([data-need-submit])").forEach(function (form) {
+    var hint = form.querySelector("[data-need-hint]");
+    var btn = form.querySelector("[data-need-submit]");
+    var tried = false;
+    function missing() {
+      // Fields in a disabled fieldset (the other Geven / Nemen variant) don't count.
+      return Array.from(form.querySelectorAll("[data-need]:not(:disabled)")).filter(function (el) {
+        return el.validity.valueMissing;
+      });
+    }
+    function update() {
+      var list = missing(), names = [];
+      list.forEach(function (el) { if (names.indexOf(el.dataset.need) < 0) names.push(el.dataset.need); });
+      if (!list.length) tried = false;
+      hint.textContent = names.length ? "Nog nodig: " + names.join(", ") : "";
+      hint.hidden = !names.length;
+      hint.classList.toggle("is-bad", tried);
+      btn.setAttribute("aria-disabled", names.length ? "true" : "false");
+      return list;
+    }
+    form.addEventListener("input", update);
+    form.addEventListener("change", update);
+    form.addEventListener("submit", function (e) {
+      var list = update();
+      if (!list.length) return;
+      e.preventDefault();
+      tried = true;
+      update();
+      list[0].focus();
+      list[0].scrollIntoView({ block: "center" });
+    });
+    update();
   });
 }
 

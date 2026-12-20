@@ -4,8 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="{{ THEME_COLORS[theme] }}">
+<link rel="manifest" href="{{ manifest_url(settings, icon) }}">
+<link rel="apple-touch-icon" href="{{ pwa_icon(settings, 'apple-touch-icon', icon) }}">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="{{ app_title(settings) }}">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>{% block title %}{{ settings.app_name }}{% endblock %}</title>
-<link rel="icon" href="/static/icon.svg?v={{ static_v }}" type="image/svg+xml">
+<link rel="icon" href="{{ favicon(settings, icon) }}" type="image/svg+xml">
 <link rel="stylesheet" href="/static/style.css?v={{ static_v }}">
 <script src="/static/app.js?v={{ static_v }}" defer></script>
 </head>
@@ -51,7 +58,7 @@
 <main class="wrap">
   {% if user and not user.help_seen and request.url.path != "/help" %}
   <div class="newhere">
-    <a href="/help">Nieuw hier? <b>Zo werkt het →</b></a>
+    <a href="/help">Nieuw hier? <b>Zo ruil je in 4 stappen →</b></a>
     <form method="post" action="/help/gezien"><input type="hidden" name="next" value="{{ request.url.path }}">
       <button class="notif-x" type="submit" aria-label="Sluiten" title="Sluiten">×</button></form>
   </div>
@@ -66,7 +73,7 @@
     <a href="/privacy">Privacy</a>
     {% if user %}
       {% if user.is_admin %}<a href="/beheer">Beheer</a>{% endif %}
-      <form class="inline" method="post" action="/logout" data-confirm="Uitloggen? Om weer in te loggen heb je een nieuwe link nodig, van een beheerder of via Profiel op je andere apparaat."><button class="linkish" type="submit">Uitloggen</button></form>
+      <form class="inline" method="post" action="/logout" data-confirm="Uitloggen? Om weer in te loggen heb je een nieuwe link nodig: via Profiel op een ander apparaat, of van een beheerder."><button class="linkish" type="submit">Uitloggen</button></form>
     {% endif %}
   </footer>
 </main>

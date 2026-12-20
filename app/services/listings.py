@@ -2,6 +2,7 @@
 
     Listing:   open ──(owner confirms a reaction)──► taken
                  └───(owner or admin removes it)───► removed
+    removed ──(owner, within UNDO_MINUTES, see undo_remove)──► open again
     Reaction:  pending ──► accepted   (the owner chose this one)
                        ├─► declined   (the owner said no)
                        ├─► withdrawn  (the reactor changed their mind)
@@ -51,6 +52,7 @@ from app.shifts import (
 MAX_OPEN_LISTINGS = 30  # per person, against accidental or deliberate flooding
 MAX_NOTE = 200
 MAX_DAYS_AHEAD = 366
+UNDO_MINUTES = 10  # how long "Ongedaan maken" works after the owner took a shift down
 
 
 # ---------------------------------------------------------------- validation
@@ -60,7 +62,7 @@ def _check_date(day: date, today: date) -> None:
     if day < today:
         raise UserError("Die datum is al voorbij.")
     if day > today + timedelta(days=MAX_DAYS_AHEAD):
-        raise UserError("Zo ver vooruit kan niet.")
+        raise UserError("Die datum ligt te ver vooruit.")
 
 
 def _clean_note(note: str) -> str:
@@ -230,7 +232,7 @@ def _open_listing(db: Session, listing_id: int, today: date) -> Listing:
     if listing is None or listing.status == ListingStatus.REMOVED:
         raise UserError("Deze dienst bestaat niet meer.")
     if listing.status == ListingStatus.TAKEN:
-        raise UserError("Deze dienst is net vergeven.")
+        raise UserError("Deze dienst is net aan iemand anders gegeven.")
     if listing.date < today:
         raise UserError("Deze dienst is al voorbij.")
     return listing
@@ -263,7 +265,7 @@ def _return_shift(
         ):
             raise UserError("Kies een van je eigen aangeboden diensten.")
         if listing.kind == Kind.WANTED and own.date != listing.date:
-            raise UserError("Dit verzoek is voor één dag: kies een dienst van die dag.")
+            raise UserError("Kies een dienst van dezelfde dag.")
         return {
             "offer_listing_id": own.id,
             "offer_type": own.shift_type,
@@ -378,7 +380,7 @@ def withdraw(db: Session, user: User, reaction_id: int) -> None:
     if reaction is None or reaction.user_id != user.id:
         raise UserError("Reactie niet gevonden.")
     if reaction.status != ReactionStatus.PENDING:
-        raise UserError("Deze reactie loopt niet meer.")
+        raise UserError("Deze reactie is al afgehandeld.")
     reaction.status = ReactionStatus.WITHDRAWN
     reaction.decided_at = utcnow()
     _retract(db, reaction.listing, reaction)
@@ -389,7 +391,7 @@ def _pending_on_my_listing(db: Session, owner: User, reaction_id: int) -> Reacti
     if reaction is None or reaction.listing.user_id != owner.id:
         raise UserError("Reactie niet gevonden.")
     if reaction.status != ReactionStatus.PENDING:
-        raise UserError("Deze reactie is ingetrokken of al afgehandeld.")
+        raise UserError("Deze reactie is al ingetrokken of afgehandeld.")
     return reaction
 
 
@@ -422,7 +424,7 @@ def accept(db: Session, owner: User, reaction_id: int, *, today: date) -> Listin
         .values(status=ListingStatus.TAKEN, closed_at=now)
     ).rowcount
     if flipped != 1:
-        raise UserError("Deze dienst is net vergeven.")
+        raise UserError("Deze dienst is net aan iemand anders gegeven.")
     chosen = db.execute(
         update(Reaction)
         .where(Reaction.id == reaction.id, Reaction.status == ReactionStatus.PENDING)
@@ -479,6 +481,57 @@ def remove_listing(db: Session, owner: User, listing_id: int) -> None:
     if listing.status != ListingStatus.OPEN:
         raise UserError("Deze dienst is al afgesloten.")
     _close(db, listing, f"{owner.name} heeft de dienst van {fmt_date(listing.date)} weggehaald.")
+
+
+def _undoable(db: Session, owner: User, listing_id: int, now: datetime) -> Listing:
+    """The removed listing the owner may put back, or a UserError saying why not."""
+    listing = db.get(Listing, listing_id)
+    if listing is None or listing.user_id != owner.id or listing.status != ListingStatus.REMOVED:
+        raise UserError("Dienst niet gevonden.")
+    if listing.closed_at is None or utcnow() - listing.closed_at > timedelta(minutes=UNDO_MINUTES):
+        raise UserError("Terugzetten kan alleen kort nadat je de dienst hebt weggehaald.")
+    if listing.info.starts_at <= now:
+        raise UserError("Deze dienst is al begonnen.")
+    used_in_swap = db.scalar(
+        select(Reaction.id).where(
+            Reaction.offer_listing_id == listing.id, Reaction.status == ReactionStatus.ACCEPTED
+        )
+    )
+    if used_in_swap is not None:
+        raise UserError("Deze dienst is gebruikt in een ruil.")
+    return listing
+
+
+def can_undo_remove(db: Session, owner: User, listing_id: int, now: datetime) -> Listing | None:
+    """For the "Ongedaan maken" banner: the listing if putting it back would work right now."""
+    try:
+        return _undoable(db, owner, listing_id, now)
+    except UserError:
+        return None
+
+
+def undo_remove(db: Session, owner: User, listing_id: int, now: datetime) -> Listing:
+    """Put back a shift the owner just took down ("Ongedaan maken"). It keeps its old place in
+    the posting order, and the reactions that were waiting come back as pending (those people
+    are told). The web layer only offers this for what the owner removed themselves (not an
+    admin's doing); a shift that went into a swap is refused here."""
+    listing = _undoable(db, owner, listing_id, now)
+    _check_capacity(db, owner, now.date())
+    closed = listing.closed_at
+    listing.status = ListingStatus.OPEN
+    listing.closed_at = None
+    when = fmt_date(listing.date)
+    for reaction in listing.reactions:
+        if reaction.status == ReactionStatus.EXPIRED and reaction.decided_at == closed:
+            reaction.status = ReactionStatus.PENDING
+            reaction.decided_at = None
+            notify(
+                db,
+                reaction.user,
+                f"{owner.name} heeft de dienst van {when} teruggezet.",
+                about=listing.date,
+            )
+    return listing
 
 
 def admin_remove_listing(db: Session, admin: User, listing_id: int) -> None:

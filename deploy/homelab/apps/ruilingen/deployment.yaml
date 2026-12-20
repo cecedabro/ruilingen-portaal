@@ -1,6 +1,6 @@
 # Ruilingen (shift swap board), public at https://ruilingen.app through the Cloudflare tunnel.
 # Source + image: https://github.com/cecedabro/ruilingen-portaal
-# Exactly one replica, Recreate: the database is a SQLite file on a RWO Longhorn volume.
+# Two replicas, rolling updates; the database is the ruilingen-db pod (postgres.yaml).
 # New version: Flux image automation (apps/flux/image-automation.yaml) bumps the image line below
 # to every new RELEASE (vX.Y.Z git tag in the app repo -> image tag X.Y.Z) and commits that here.
 # Main builds don't deploy. Keep the $imagepolicy marker on the image line.
@@ -12,9 +12,15 @@ metadata:
   labels:
     app: ruilingen
 spec:
-  replicas: 1
+  # Two pods, replaced one at a time: no downtime on a deploy or a node drain. Each runs
+  # `alembic upgrade head` at start (an advisory lock lets one migrate at a time), so every
+  # migration must also work for the release that is still running (docs/architecture.md).
+  replicas: 2
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
   selector:
     matchLabels:
       app: ruilingen
@@ -33,32 +39,28 @@ spec:
           type: RuntimeDefault
       containers:
         - name: ruilingen
-          image: ghcr.io/cecedabro/ruilingen-portaal:0.2.0 # {"$imagepolicy": "flux-system:ruilingen"}
+          image: ghcr.io/cecedabro/ruilingen-portaal:0.17.0 # {"$imagepolicy": "flux-system:ruilingen"}
           ports:
             - name: http
               containerPort: 8000
           env:
             - name: BASE_URL
               value: https://ruilingen.app
-            - name: DATABASE_URL
-              value: sqlite:////data/ruilingen.db
-            # Mail is optional: without it people join via the group link with just a name,
-            # and the optional notification email is hidden. To enable: set "smtp", uncomment the
-            # SMTP_* lines and put SMTP_USERNAME/SMTP_PASSWORD in OpenBao.
+            # Mail is on in production (Resend). Without it ("none") people join via the group
+            # link with just a name, and the optional notification email is hidden.
+            # SMTP_USERNAME/SMTP_PASSWORD come from OpenBao via the ruilingen-app Secret.
             - name: MAIL_BACKEND
-              value: none
-              # - name: MAIL_FROM
-              #   value: Ruilingen <noreply@ruilingen.app>
-              # - name: SMTP_HOST
-              #   value: smtp.resend.com
-              # - name: SMTP_PORT
-              #   value: "587"
+              value: smtp
+            - name: MAIL_FROM
+              value: Ruilingen.app <noreply@ruilingen.app>
+            - name: SMTP_HOST
+              value: smtp.resend.com
+            - name: SMTP_PORT
+              value: "587"
           envFrom:
             - secretRef:
-                name: ruilingen-app
+                name: ruilingen-app  # SESSION_SECRET, PLANNING_EMAIL, SMTP_*, DATABASE_URL
           volumeMounts:
-            - name: data
-              mountPath: /data
             - name: tmp
               mountPath: /tmp
           readinessProbe:
@@ -85,9 +87,6 @@ spec:
             limits:
               memory: 256Mi
       volumes:
-        - name: data
-          persistentVolumeClaim:
-            claimName: ruilingen-data
         - name: tmp
           emptyDir:
             sizeLimit: 64Mi
@@ -106,3 +105,15 @@ spec:
     - name: http
       port: 80
       targetPort: http
+---
+# During node maintenance (kubectl drain) at least one pod keeps serving.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ruilingen
+  namespace: ruilingen
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: ruilingen

@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import Kind, Notification, User, utcnow
-from app.services import appdata, board, housekeeping, planning
+from app.services import appdata, board, housekeeping, listings, planning
 from app.services.listings import Deal
 from app.web.responses import flash, redirect, render
 from app.web.session import require_user
@@ -29,12 +29,11 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         q.get("zaal", ""),
         q.get("vrij", ""),
         q.getlist("dag"),
+        q.get("vanaf", ""),
     )
-    everything = board.open_listings(db, kind, now)
+    by_start_time = q.get("volgorde") == "tijd"
+    everything = board.open_listings(db, kind, now, by_start_time=by_start_time)
     ranks = board.posting_ranks(everything)
-    posted_order = q.get("volgorde") == "geplaatst"
-    by_posting = sorted(everything, key=lambda lst: (lst.created_at, lst.id))
-    ordered = by_posting if posted_order else everything
     return render(
         request,
         "board.html",
@@ -42,11 +41,11 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         user=user,
         tab=kind.value,
         kind=kind,
-        items=flt.apply(ordered),
+        items=flt.apply(everything),
         total=len(everything),
         ranks=ranks,
         flt=flt,
-        posted_order=posted_order,
+        by_start_time=by_start_time,
         weeks=board.day_choices(today, everything, flt.dagen, settings.roster_release_weekday),
         halls=appdata.get_list(db, "halls"),
         workplaces=appdata.get_list(db, "workplaces"),
@@ -76,6 +75,7 @@ def mine(request: Request, user=Depends(require_user), db=Depends(get_db)):
         deal = Deal.of(listing)
         mail = planning.compose(db, settings, deal) if deal else None
         items.append((listing, deal, mail))
+    undo_id = request.session.get("undo")
     return render(
         request,
         "mine.html",
@@ -83,6 +83,7 @@ def mine(request: Request, user=Depends(require_user), db=Depends(get_db)):
         user=user,
         tab="mijn",
         items=items,
+        undo=listings.can_undo_remove(db, user, undo_id, now) if undo_id else None,
         my_offers=board.my_open_offers(db, user, now),
     )
 

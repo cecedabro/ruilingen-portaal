@@ -5,12 +5,14 @@ shift because of it. The one thing worth protecting is the data, and that has th
 
 | Layer | How often | Kept | Where | Covers |
 |---|---|---|---|---|
-| App copies (`/data/backups`) | hourly + at every start | 48 | same volume | bugs, mistakes |
-| Longhorn backup | nightly 02:00 | 7 | NAS | volume / node loss |
+| `pg_dump` (Homelab's CronJob `ruilingen-db-dump`) | hourly / daily 03:00 | 72 / 14 | PVC `ruilingen-db-dumps` | bugs, mistakes |
+| Longhorn backup of `ruilingen-db` | nightly 02:00 | 7 | NAS | volume / node loss |
 | Off-site copy | nightly 05:00 | | Backblaze B2 (encrypted) | house / NAS loss |
 
-Commands below assume `kubectl --context homelab`, and
-`POD=$(kubectl -n ruilingen get pod -l app=ruilingen -o name)`.
+File names are in UTC; each dump is checked with `pg_restore --list` before it's kept.
+
+Commands below assume `kubectl --context homelab`. The database pod is `ruilingen-db-0`; inside
+it, `$POSTGRES_USER` and `$POSTGRES_DB` are set.
 
 ## 1. "The site is down" (uptime alert, or colleagues tell you)
 
@@ -28,43 +30,64 @@ CHANGELOG entry, a pull request into `main`, then tag a new patch version (`vX.Y
 Flux deploys it like any release. Afterwards bring `main` back into `dev` (see
 [deploy/README.md](../deploy/README.md#hotfix)). Don't move or delete existing tags.
 
-If the broken release had a **schema change**, the old code can't run on the new schema: restore
-the `ruilingen-…-voor-migratie.db` copy the pod made just before migrating (section 3, then
-release the revert). Writes since the release are lost; the Longhorn backup is the fallback.
+If the broken release had a **schema change**, the old code may not run on the new schema:
+restore the dump taken just before the release (section 3, then release the revert). Writes
+since the release are lost; the hourly dumps and the Longhorn backup are the fallback.
 
 ## 3. Data got damaged (bug, wrong click)
 
-1. See what's there and pick the last good hour (times are Europe/Amsterdam):
-   `kubectl -n ruilingen exec deploy/ruilingen -- python -m app.cli backups`
-2. Optionally inspect it locally first:
-   `kubectl -n ruilingen cp ${POD#pod/}:/data/backups/ruilingen-YYYYMMDD-HHMMSS.db ./check.db`
-   and open with `sqlite3 check.db`.
-3. Stop the app. Flux would scale it straight back up, so suspend it first
+The CronJob `ruilingen-db-dump` in `ruilingen` writes `pg_dump -Fc` files to the PVC
+`ruilingen-db-dumps` (Longhorn, so the nightly NAS/B2 backup carries them too):
+
+- `/dumps/hourly/ruilingen-YYYYmmdd-HH.dump`: every hour, **UTC** (an hour behind Amsterdam in
+  winter, two in summer), the last 72;
+- `/dumps/daily/ruilingen-YYYYmmdd.dump`: from the 03:00 run, the last 14.
+
+Dumps contain real colleagues: don't copy them to shared places.
+
+1. Stop the app. Flux would scale it straight back up, so suspend it first
    (`flux get kustomizations` shows the name):
    `flux suspend kustomization <name>` then
    `kubectl -n ruilingen scale deploy/ruilingen --replicas=0`
-4. Swap the file with a temporary pod that mounts the volume:
+2. Start a restore pod: it may reach the database (label `ruilingen-db-client=true`), mounts the
+   dumps, and has the database login from the `ruilingen-db` Secret:
    ```bash
-   kubectl -n ruilingen run restore --rm -it --restart=Never --image=busybox:1.37 \
-     --overrides='{"spec":{"securityContext":{"runAsUser":10001,"runAsGroup":10001},
-       "volumes":[{"name":"data","persistentVolumeClaim":{"claimName":"ruilingen-data"}}],
-       "containers":[{"name":"restore","image":"busybox:1.37","stdin":true,"tty":true,
-       "command":["sh"],"volumeMounts":[{"name":"data","mountPath":"/data"}]}]}}'
-   # inside:
-   cd /data && mkdir -p broken && mv ruilingen.db* broken/
-   cp backups/ruilingen-YYYYMMDD-HHMMSS.db ruilingen.db && exit
+   kubectl -n ruilingen run restore --rm -it --restart=Never --image=postgres:16.15 \
+     --labels=ruilingen-db-client=true --overrides='{"spec":{
+       "volumes":[{"name":"dumps","persistentVolumeClaim":{"claimName":"ruilingen-db-dumps"}}],
+       "containers":[{"name":"restore","image":"postgres:16.15","stdin":true,"tty":true,
+         "command":["bash"],"envFrom":[{"secretRef":{"name":"ruilingen-db"}}],
+         "env":[{"name":"PGHOST","value":"ruilingen-db"}],
+         "volumeMounts":[{"name":"dumps","mountPath":"/dumps"}]}]}}'
    ```
-5. Start again: `kubectl -n ruilingen scale deploy/ruilingen --replicas=1` and
+3. Inside it: find the last good hour, keep what's there now, then restore:
+   ```bash
+   export PGUSER=$POSTGRES_USER PGPASSWORD=$POSTGRES_PASSWORD PGDATABASE=$POSTGRES_DB
+   ls -l /dumps/hourly/ | tail -24
+   pg_dump -Fc > /tmp/broken.dump        # only lives as long as this pod; copy it out if you want it
+   pg_restore --clean --if-exists --no-owner -d "$PGDATABASE" /dumps/hourly/ruilingen-YYYYmmdd-HH.dump
+   exit
+   ```
+   A dump on your own computer (the one from "Before something risky"): from a second terminal,
+   `kubectl -n ruilingen cp ruilingen-…-voor-release.dump restore:/tmp/restore.dump`, and
+   restore `/tmp/restore.dump`.
+4. Start again: `kubectl -n ruilingen scale deploy/ruilingen --replicas=2` and
    `flux resume kustomization <name>`. Check `/healthz` and the board.
-6. Everything since that hour is gone: tell colleagues to check their swaps from after it.
-   Delete `/data/broken` later, once you're sure.
+5. Everything since that hour is gone: tell colleagues to check their swaps from after it.
 
-Before something risky (a big Beheer change, a migration), take an extra copy:
-`kubectl -n ruilingen exec deploy/ruilingen -- python -m app.cli backup`
+**Before something risky** (a release with a schema change, a big Beheer change), take a dump
+you can go back to:
+```bash
+kubectl -n ruilingen exec ruilingen-db-0 -- sh -c \
+  'pg_dump -Fc -U "$POSTGRES_USER" "$POSTGRES_DB"' > ruilingen-$(date +%Y%m%d-%H%M)-voor-release.dump
+```
+It holds real colleagues' data: keep it on your own computer only and delete it once the
+release has proven itself.
 
 ## 4. Practise once
 
-Do section 3 once on a quiet evening with a copy from a minute ago, and time it. After that it's
+Do section 3 once on a quiet evening, on the test copy (`ruilingen-test`, pod
+`ruilingen-test-db-0`) with a dump from a minute ago, and time it. After that it's
 a chore, not a crisis.
 
 ## Messages to colleagues

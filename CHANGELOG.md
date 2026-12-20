@@ -5,14 +5,83 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 "none", because they decide whether a deploy or rollback needs manual work:
 
 - **Schema change**: migrations run at start and only go forward. If yes, a rollback also needs
-  a database restore (Longhorn backup from before the release).
+  a database restore (the dump taken before the release, docs/runbook.md).
 - **New secret keys**: must be in OpenBao `ruilingen/app` *before* the release, or the pod won't start.
 - **Manifest changes**: must be made in the homelab repo (`apps/ruilingen/`) as well.
 
 ## Unreleased
-- Schema change: none
-- New secret keys: none
-- Manifest changes: none
+
+## 0.17.0 (2026-12-20)
+- **Stricter move check:** after copying, `migrate-from-sqlite` now compares every value of every
+  row (by primary key, after the same conversion), not just the row counts, so a wrong
+  conversion can't pass as "klopt". It ends with `klopt: elke tabel en elke waarde is gelijk`.
+- **Waiting for the database at start:** a new pod is refused by the database for a few seconds
+  while the network policy catches up. The entrypoint and the move Job now first run
+  `python -m app.cli wait-for-db 60`, instead of failing and restarting once.
+- **Retries under a crowd:** `run_write` now keeps retrying a cancelled change for up to 8 seconds
+  with growing random waits, instead of 10 quick tries. With 50 colleagues posting at the same
+  second, a slower server could run out of tries and show an error page.
+- Schema change: **yes, the database moves from SQLite to Postgres.** The data is copied once
+  with `migrate-from-sqlite` (deploy/README.md, "Switching to Postgres"). Rollback: the previous
+  image on the untouched SQLite volume, the same day; anything entered on Postgres is lost.
+- New secret keys: **yes.** OpenBao `secret/ruilingen/db` (`POSTGRES_DB`, `POSTGRES_USER`,
+  `POSTGRES_PASSWORD`, hex) must exist before the release; `DATABASE_URL` in `ruilingen-app` is
+  built from it by the ExternalSecret. Test: `secret/ruilingen/test-db`.
+- Manifest changes: **yes.** New `ruilingen-db` StatefulSet + Service + ExternalSecret and a
+  database NetworkPolicy; the app's ExternalSecret builds `DATABASE_URL`; the Deployment goes to
+  2 replicas with RollingUpdate and a PodDisruptionBudget, without `/data`; a one-off
+  `move-from-sqlite-job.yaml`. Reference copies in `deploy/homelab/` and `deploy/homelab-test/`.
+- **App icon:** new, cleaner swap arrows, teal by default (was maroon). Under Voorkeuren a
+  colleague can choose **App-icoon**: teal, rood or roze, per device (cookie `icon`). The browser
+  tab, the apple-touch-icon and the manifest follow it; the test copy stays amber (brighter now).
+  An app already on the home screen keeps its old icon (iPhone copies it when you add it, Android
+  rarely updates it): remove it and add it again. The hint in Profiel says so. (This change itself
+  has no schema change, no new secret keys and no Kubernetes manifest changes.)
+- **Postgres and two app pods:** Ruilingen now stores its data in Postgres 16 instead of a SQLite
+  file, and runs as two pods that are replaced one at a time, so a release no longer takes the
+  app down for a moment. For colleagues nothing changes. Under the hood:
+  - every change runs SERIALIZABLE and is run again when Postgres cancels it for overlapping
+    with another one (`run_write`), the same guarantee `BEGIN IMMEDIATE` gave on SQLite;
+  - joining with a name someone takes at the same moment, renaming yourself and making someone
+    beheerder go through `run_write`; names are unique in the database too (ignoring capitals);
+    a login link tapped on two devices at once logs in only once;
+  - migrations and the cleanup loop take a Postgres advisory lock, so only one pod does them;
+  - failed login/join attempts are counted in a table (`login_failures`), shared by both pods;
+  - the app's own hourly SQLite copies are gone: Homelab's hourly `pg_dump` and the nightly
+    Longhorn backup replace them (restore: docs/runbook.md);
+  - the SQLite migrations moved to `migrations/sqlite-archive/`; one Postgres baseline replaces them;
+  - `migrate-from-sqlite` reads a private copy of the SQLite file (and its `-wal`), so it works on
+    the read-only volume in the move Job; that Job's `/tmp` is 2Gi.
+- **Docker Compose:** `docker compose up -d db` gives developers the same Postgres locally (the
+  tests use its `ruilingen_test` database); `docker compose up --build` runs the whole app.
+- **Plaatsen:** required fields have a red star. Above the button a line says live what's still
+  missing ("Nog nodig: datum, begintijd"), and the button is greyed out until it's complete.
+  Tapping it early jumps to the first missing field and turns the line red. Without JavaScript
+  the server's message works as before.
+- **Board order:** within a day, Geven and Nemen now list shifts by who posted first (so #1, #2,
+  #3 read in order) instead of by start time. "Volgorde" in the filter has "Op starttijd" for the
+  old order.
+- **Time filter:** the filter on Geven and Nemen has a "Vanaf" time (e.g. 17:00): only shifts
+  that start at or after it. A bare dagdeel counts from its usual start; a request without any
+  time stays visible.
+- **Undo for Weghalen:** after taking down your own shift, Mijn shows "Ongedaan maken" for 10
+  minutes. The shift comes back in its old place in the posting order, and the reactions that were
+  waiting come back as pending (those people get a notification). Not offered for shifts a
+  beheerder removed or that were used in a swap.
+- **No sideways jump:** on desktop the page no longer shifts about 7px when a page is long enough
+  for a scrollbar (the space for it is always reserved).
+- **Test favicon:** the test copy has an amber icon (same colour as its banner), so its tab
+  can't be mistaken for the live app.
+- **Cards:** a bit more space between the "ruil" label and the shift-type pill.
+- **Load test (developers only, not in the image):** `tests/test_concurrency.py` races many
+  colleagues on the same shift in CI (one winner, clean Dutch messages, no 500s, no duplicates).
+  `scripts/seed_load.py` makes made-up "Load NN" users with login tokens on a local or test
+  database only (refuses the live app), and `loadtest/` has a Locust script, a one-off Kubernetes
+  Job for the test namespace and how to run it locally, through Cloudflare or in the cluster.
+- **Race fixed:** a reaction sent in the same instant that the owner confirmed someone else
+  could stay "wacht op …" forever on a shift that was already given away (and the owner got a
+  notification for it). A change's checks and writes now always see the same data (SERIALIZABLE
+  in `run_write`, see "Postgres and two app pods" above), so they can't interleave.
 
 ## 0.16.0 (2026-12-15)
 - **Test copy:** optional `ENVIRONMENT_LABEL` setting shows a banner on every page (empty = none).
@@ -42,6 +111,12 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - Schema change: none
 - New secret keys: none
 - Manifest changes: none
+- **Home-screen app:** Ruilingen can be added to the home screen as its own app (own window, name
+  and icon): web manifest at `/manifest.webmanifest`, PNG icons, apple-touch-icon, theme colour per
+  theme (the address bar follows the header). The test copy installs as "Ruilingen test" with the
+  amber icon. Deliberately no service worker: every release still arrives at once, nothing works
+  offline. Help has a short "Op je beginscherm" block (iPhone: log in in Safari first). "Manifest
+  changes: none" above means the Kubernetes manifests, not this web manifest.
 
 ## 0.15.1 (2026-12-14)
 - **Beheer, Zalen en werkplekken:** clearer and in the theme colour: a short explanation of what it is

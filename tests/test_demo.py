@@ -38,3 +38,12 @@ def test_seed_is_once_and_remove_only_touches_demo(people):
     assert {"Sanne de Vries", "Daan Bakker", "Noor Smit", "Ad Min"} == names  # real ones stay
     assert any("weggehaald" in t for t in notifications_for(sanne))
     assert "Demo-data verwijderen" not in a.get("/beheer").text
+
+
+def test_seed_demo_script_runs():
+    """`python -m scripts.seed_demo` (CONTRIBUTING) must keep working on an empty database."""
+    from scripts import seed_demo
+
+    seed_demo.main()
+    assert _count(User) == len(seed_demo.PEOPLE)
+    assert _count(Listing) > 0

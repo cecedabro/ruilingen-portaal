@@ -154,8 +154,7 @@ def toggle_admin(request: Request, user_id: int, user=Depends(require_admin), db
         flash(request, "Dat lid bestaat niet (meer).", "error")
         return redirect("/beheer#leden")
     try:
-        members.set_admin(db, target, not target.is_admin)
-        db.commit()
+        run_write(db, members.set_admin, target, not target.is_admin)
     except UserError as e:
         flash(request, str(e), "error")
     else:
@@ -206,7 +205,7 @@ def delete_listing(
         listings.admin_remove_listing,
         user,
         listing_id,
-        ok="Dienst verwijderd.",
+        ok="Dienst weggehaald.",
         go_to=safe_next(next, "/aangeboden"),
     )
 

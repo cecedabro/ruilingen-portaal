@@ -30,6 +30,14 @@ def check_name(db: Session, name: str, exclude_id: int | None = None) -> str:
     return name
 
 
+def save_profile(db: Session, user: User, name: str, email_notifications: bool) -> None:
+    """Name and mail preference from Profiel (through `run_write`, like joining: the name
+    check and the rename can't be split by someone else taking the name)."""
+    user.name = check_name(db, name, exclude_id=user.id)
+    if user.email:  # the checkbox is only shown when there is an address
+        user.email_notifications = email_notifications
+
+
 def all_members(db: Session) -> list[User]:
     """Admins first, then by name."""
     return list(db.scalars(select(User).order_by(User.is_admin.desc(), func.lower(User.name))))
@@ -42,7 +50,7 @@ def _admin_count(db: Session) -> int:
 def set_admin(db: Session, target: User, make_admin: bool) -> None:
     """There must always be at least one admin, or nobody could manage the app."""
     if not make_admin and target.is_admin and _admin_count(db) <= 1:
-        raise UserError("Dit is de enige beheerder; die kan geen gewoon lid worden.")
+        raise UserError("Dit is de enige beheerder. Maak eerst iemand anders beheerder.")
     target.is_admin = make_admin
 
 

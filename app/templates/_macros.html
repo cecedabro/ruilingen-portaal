@@ -91,9 +91,8 @@
 {% set pending = l.pending_reactions %}
 {% set mine_r = pending | selectattr("user_id", "equalto", user.id) | first %}
 {% set n = pending | length %}
-{#- A swap-only offer talks about "voorstellen", everything else about "reacties". -#}
-{% set noun = "voorstel" if l.mode == "trade" else "reactie" %}
-{% set nouns = "voorstellen" if l.mode == "trade" else "reacties" %}
+{% set noun = "reactie" %}
+{% set nouns = "reacties" %}
 <details class="shift{{ ' is-mine' if mine }}" id="l{{ l.id }}" {% if open %}open{% endif %}>
   <summary>
     {{ headline(l.info, [l.shift_type] if l.kind == "offer" else l.wanted_type_list, l.mode if l.is_swap else "") }}
@@ -102,7 +101,7 @@
         {% if rank %}<span class="rank" title="{{ rank }}e geplaatst voor deze dag">#{{ rank }}</span>{% endif %}
         <span>{{ "Jij" if mine else l.user.name }}</span>
         {% if mine %}<span class="status {{ 'wait' if n else 'idle' }}">{{ n }} {{ noun if n == 1 else nouns }}</span>
-        {% elif mine_r %}<span class="status wait">{{ "voorgesteld" if mine_r.offer_type and l.kind == "offer" else "gereageerd" }}</span>
+        {% elif mine_r %}<span class="status wait">gereageerd</span>
         {% elif n %}<span class="status wait">{{ n }} {{ noun if n == 1 else nouns }}</span>{% endif %}
       </span>
       <span class="chev" aria-hidden="true"></span>
@@ -112,7 +111,7 @@
   <div class="more">
     {{ facts(l.info, l.note) }}
     {% if l.is_swap %}
-    <div class="want"><b>{{ l.user.first_name if not mine else "Jij" }} zoekt terug:</b> {{ l.want_text or "maakt niet uit" }}</div>
+    <div class="want"><b>Te ruil voor:</b> {{ l.want_text or "maakt niet uit" }}</div>
     {% endif %}
 
     {% if not (mine and extra) %}
@@ -131,7 +130,7 @@
         {% if l.kind == "offer" and l.mode != "trade" %}
         <form class="inline" method="post" action="/listings/{{ l.id }}/react">
           <input type="hidden" name="next" value="{{ next }}">
-          <button class="btn {{ 'secondary' if n or l.mode == 'both' else 'primary' }}" type="submit">{{ "Reageer als " ~ (n + 1) ~ "e" if n else "Overnemen" }}</button>
+          <button class="btn {{ 'secondary' if n or l.mode == 'both' else 'primary' }}" type="submit">{{ "Reageren als " ~ (n + 1) ~ "e" if n else "Overnemen" }}</button>
         </form>
         {% endif %}
         {% if l.is_swap %}{{ proposal(l, next, "Ruil voorstellen", true, my_offers, halls, workplaces, true) }}{% endif %}
@@ -141,9 +140,9 @@
     {% endif %}
 
     {% if user.is_admin and not mine and l.status == "open" %}
-    <form class="admin-del" method="post" action="/beheer/listings/{{ l.id }}/delete" data-confirm="Deze dienst van {{ l.user.name }} verwijderen? {{ l.user.first_name }} en wie reageerde krijgen bericht.">
+    <form class="admin-del" method="post" action="/beheer/listings/{{ l.id }}/delete" data-confirm="Deze dienst van {{ l.user.name }} weghalen? {{ l.user.first_name }} en wie reageerde krijgen een melding.">
       <input type="hidden" name="next" value="{{ next }}">
-      <button class="linkish danger" type="submit">Verwijderen (beheer)</button>
+      <button class="linkish danger" type="submit">Weghalen (beheer)</button>
     </form>
     {% endif %}
     {{ extra }}

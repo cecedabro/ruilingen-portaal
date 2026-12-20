@@ -69,6 +69,74 @@ templates.env.globals.update(
 
 THEMES = ("light", "dark", "roze")
 
+# The header colour (--nav) of each theme, for the browser's address bar (<meta theme-color>).
+# tests/test_pwa.py checks these against the tokens in style.css.
+THEME_COLORS = {"light": "#1f2a37", "dark": "#0a0e13", "roze": "#f9e1ea"}
+BACKGROUND_COLOR = "#f4f5f7"  # light --bg, the splash screen of the installed app
+
+
+def app_title(settings) -> str:
+    """The name under the home-screen icon. The test copy says so, so both can sit side by side."""
+    return f"{settings.app_name} test" if settings.environment_label else settings.app_name
+
+
+# The app icon each colleague can pick in Profiel (colour names; teal is the default). Which
+# icon is per device, in the `icon` cookie. The test copy ignores it and is always amber.
+ICON_CHOICES = {"teal": "Teal", "rood": "Rood", "roze": "Roze"}
+DEFAULT_ICON = "teal"
+
+
+def icon_of(request: Request) -> str:
+    """The device's chosen app icon from its cookie (teal unless it names a known one)."""
+    icon = request.cookies.get("icon", "")
+    return icon if icon in ICON_CHOICES else DEFAULT_ICON
+
+
+def _variant(settings, icon: str) -> str:
+    if settings.environment_label:
+        return "test"
+    return icon if icon in ICON_CHOICES else DEFAULT_ICON
+
+
+def _file_prefix(variant: str) -> str:
+    return "" if variant == DEFAULT_ICON else f"{variant}-"
+
+
+def pwa_icon(settings, name: str, icon: str = DEFAULT_ICON) -> str:
+    """URL of a home-screen icon (icon-192, icon-512, icon-maskable-512, apple-touch-icon) in
+    the chosen colour; the test copy always has its own amber set."""
+    prefix = _file_prefix(_variant(settings, icon))
+    return f"/static/icons/{prefix}{name}.png?v={templates.env.globals['static_v']}"
+
+
+def icon_svg(variant: str) -> str:
+    """URL of the SVG of one colour (the picture next to its radio button in Profiel)."""
+    file = "icon.svg" if variant == DEFAULT_ICON else f"icon-{variant}.svg"
+    return f"/static/{file}?v={templates.env.globals['static_v']}"
+
+
+def favicon(settings, icon: str = DEFAULT_ICON) -> str:
+    """URL of the SVG favicon in the chosen colour (amber on the test copy)."""
+    return icon_svg(_variant(settings, icon))
+
+
+def manifest_url(settings, icon: str = DEFAULT_ICON) -> str:
+    """Browsers fetch the manifest without cookies, so the choice is in the URL."""
+    if settings.environment_label or icon not in ICON_CHOICES or icon == DEFAULT_ICON:
+        return "/manifest.webmanifest"
+    return f"/manifest.webmanifest?icon={icon}"
+
+
+templates.env.globals.update(
+    app_title=app_title,
+    pwa_icon=pwa_icon,
+    favicon=favicon,
+    icon_svg=icon_svg,
+    manifest_url=manifest_url,
+    ICON_CHOICES=ICON_CHOICES,
+    THEME_COLORS=THEME_COLORS,
+)
+
 
 def theme_of(request: Request) -> str:
     """The device's theme from its cookie (light unless it names a known one)."""
@@ -104,6 +172,7 @@ def render(
         user=user,
         settings=settings,
         theme=theme_of(request),
+        icon=icon_of(request),
         # A background prefetch (see app.js) must not use up messages meant for a real page.
         messages=[] if request.headers.get("x-prefetch") else request.session.pop("flash", []),
     )

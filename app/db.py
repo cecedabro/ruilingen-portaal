@@ -1,17 +1,22 @@
 """Database engine and sessions.
 
-One SQLite file (on a persistent volume in production). WAL mode lets readers carry on while
-one request writes; busy_timeout makes a second writer wait instead of failing at once.
-Each request gets its own Session via the `get_db` dependency.
+One Postgres database (a separate `ruilingen-db` pod in production; `docker compose up db`
+locally). Each request gets its own Session via the `get_db` dependency. Plain reads run in
+Postgres's default READ COMMITTED; every change goes through `services.transaction.run_write`,
+which runs it SERIALIZABLE and retries it when Postgres reports a conflict.
 """
 
 from collections.abc import Iterator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from app.config import get_settings
+
+# Postgres advisory lock ids: work that only one pod may do at a time.
+MIGRATIONS_LOCK = 7_200_001  # migrations/env.py
+CLEANUP_LOCK = 7_200_002  # services/housekeeping.py
 
 
 class Base(DeclarativeBase):
@@ -19,21 +24,9 @@ class Base(DeclarativeBase):
 
 
 def make_engine(url: str) -> Engine:
-    connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    engine = create_engine(url, connect_args=connect_args)
-    if url.startswith("sqlite"):
-
-        @event.listens_for(engine, "connect")
-        def _sqlite_pragmas(dbapi_conn, _record):
-            cur = dbapi_conn.cursor()
-            # WAL: readers don't block the writer. busy_timeout: a second writer waits instead
-            # of failing, so two people clicking at the same moment are simply serialised.
-            cur.execute("PRAGMA journal_mode=WAL")
-            cur.execute("PRAGMA busy_timeout=5000")
-            cur.execute("PRAGMA foreign_keys=ON")
-            cur.close()
-
-    return engine
+    # pool_pre_ping: a connection the database dropped (restart, idle timeout) is replaced
+    # instead of failing the next request. Small pool: one app process per pod, 2 pods.
+    return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10)
 
 
 engine = make_engine(get_settings().database_url)
