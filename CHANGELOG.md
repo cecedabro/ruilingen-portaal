@@ -12,6 +12,9 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 ## Unreleased
 
 ## 0.17.0 (2026-12-20)
+- **Retries under a crowd:** `run_write` now keeps retrying a cancelled change for up to 8 seconds
+  with growing random waits, instead of 10 quick tries. With 50 colleagues posting at the same
+  second, a slower server could run out of tries and show an error page.
 - Schema change: **yes, the database moves from SQLite to Postgres.** The data is copied once
   with `migrate-from-sqlite` (deploy/README.md, "Switching to Postgres"). Rollback: the previous
   image on the untouched SQLite volume, the same day; anything entered on Postgres is lost.

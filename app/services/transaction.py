@@ -30,7 +30,11 @@ from app.config import get_settings
 from app.models import Notification, User
 
 T = TypeVar("T")
-_ATTEMPTS = 10
+# Keep retrying for up to this long (a crowd posting at the same second can collide many times),
+# waiting a little longer each time: random, so the changes that collided spread out.
+_RETRY_SECONDS = 8.0
+_FIRST_WAIT = 0.01
+_MAX_WAIT = 0.25
 # Postgres's codes for "run it again": serialization failure, deadlock.
 _RETRY_CODES = {"40001", "40P01"}
 
@@ -46,7 +50,10 @@ def run_write(db: Session, fn: Callable[..., T], *args, **kwargs) -> T:
     """Run `fn(db, *args, **kwargs)` in its own SERIALIZABLE transaction and commit it.
     Retries when Postgres cancels it for overlapping with another change; any other exception
     rolls back and propagates."""
-    for attempt in range(_ATTEMPTS):
+    deadline = time.monotonic() + _RETRY_SECONDS
+    attempt = 0
+    while True:
+        attempt += 1
         db.rollback()  # end any read transaction, so we work on the latest data
         db.info["mails"] = []
         try:
@@ -57,14 +64,13 @@ def run_write(db: Session, fn: Callable[..., T], *args, **kwargs) -> T:
             return result
         except DBAPIError as e:
             db.rollback()
-            if _sqlstate(e) not in _RETRY_CODES or attempt == _ATTEMPTS - 1:
+            if _sqlstate(e) not in _RETRY_CODES or time.monotonic() >= deadline:
                 raise
-            # A short random wait, so the changes that collided don't collide again.
-            time.sleep(random.uniform(0.005, 0.02) * (attempt + 1))
+            wait = min(_MAX_WAIT, _FIRST_WAIT * 2 ** min(attempt, 10))
+            time.sleep(random.uniform(wait / 2, wait))
         except Exception:
             db.rollback()
             raise
-    raise AssertionError("unreachable")
 
 
 def _sqlstate(error: DBAPIError) -> str | None:
