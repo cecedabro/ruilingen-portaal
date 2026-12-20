@@ -185,8 +185,8 @@ Colleagues care about order, so it's made unambiguous and enforced by the databa
 - **Transactions:** `run_write` runs every change SERIALIZABLE: Postgres guarantees the result
   is as if the changes ran one after the other, so a change's checks ("still open?") and its
   writes see the same data. When two changes overlap in a way that would break that, Postgres
-  cancels one (error `40001`) and `run_write` runs it again on fresh data (up to 10 times, with
-  a short random wait); the second time it sees the new state and the user gets the normal
+  cancels one (error `40001`) and `run_write` runs it again on fresh data (for up to 8 seconds,
+  with growing random waits); the second time it sees the new state and the user gets the normal
   message. Page loads read in the default READ COMMITTED and are never cancelled.
   `tests/test_concurrency.py` races a crowd through the real app: reacting to one shift, double
   taps, the owner confirming every reaction at once, posting at once, joining with one name,
