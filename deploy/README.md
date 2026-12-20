@@ -87,7 +87,7 @@ Things the cluster relies on. Changing any of them is a manifest change.
 | Database | Postgres 16 in the `ruilingen-db` pod (StatefulSet, `postgres.yaml`), `DATABASE_URL` from the secret; migrations run at container start under an advisory lock, forward only, and must work for the previous release too |
 | Proxy | Cloudflare tunnel: plain HTTP from cloudflared with `X-Forwarded-Proto/For`. The entrypoint keeps `--proxy-headers --forwarded-allow-ips='*'`, so `request.client.host` is the real client IP (from `X-Forwarded-For`); use that for any per-IP rate limiting |
 | `BASE_URL` | `https://ruilingen.app` |
-| `MAIL_BACKEND` | `none` (for now) |
+| `MAIL_BACKEND` | `smtp` (Resend; `SMTP_USERNAME`/`SMTP_PASSWORD` from OpenBao `ruilingen/app`). The test copy: `none` |
 
 ### Secrets
 From OpenBao via External Secrets: the app gets the `ruilingen-app` Secret (`envFrom`), built
