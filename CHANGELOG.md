@@ -11,6 +11,14 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
+## 0.17.1 (2026-12-20)
+
+- **Testmail sturen**: Profiel → E-mail has a button that sends a mail to your own address right
+  away and says whether the mail server accepted it (or that it failed). At most 3 per person per
+  10 minutes, counted in `login_failures` so both pods agree.
+
+Schema change: none. New secret keys: none. Manifest changes: none.
+
 ## 0.17.0 (2026-12-20)
 - **Stricter move check:** after copying, `migrate-from-sqlite` now compares every value of every
   row (by primary key, after the same conversion), not just the row counts, so a wrong

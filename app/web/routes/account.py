@@ -3,10 +3,11 @@
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
+from app import mail
 from app.config import get_settings
 from app.db import get_db
 from app.models import User
-from app.services import logins, members
+from app.services import logins, members, ratelimit
 from app.services.errors import UserError
 from app.services.transaction import run_write
 from app.web.responses import ICON_CHOICES, THEMES, flash, redirect, render, send_queued
@@ -112,6 +113,41 @@ def set_email(
     flash(request, "Bevestiging verstuurd. Klik op de link in de mail om het adres te bevestigen.")
     if settings.dev_mode:
         flash(request, f"Ontwikkelmodus: {link}")
+    return redirect("/account#email")
+
+
+TEST_MAILS = 3  # per person per 10 minutes (ratelimit.WINDOW)
+
+
+@router.post("/account/email/test")
+def test_email(request: Request, user=Depends(require_user), db=Depends(get_db)):
+    """Send a mail to your own address right now and say whether it went out, so you can
+    check that mail arrives (and isn't in spam) before you rely on it."""
+    settings = get_settings()
+    if not settings.mail_enabled or not user.email:
+        return redirect("/account#email")
+    key = f"user:{user.id}"
+    try:
+        ratelimit.check(db, "testmail", key, limit=TEST_MAILS)
+    except UserError:
+        flash(
+            request,
+            "Je hebt net al een paar testmails gestuurd. Probeer het over 10 minuten opnieuw.",
+            "error",
+        )
+        return redirect("/account#email")
+    ratelimit.record_failure(db, "testmail", key)  # every test mail counts, sent or not
+    sent = mail.send_checked(
+        settings,
+        user.email,
+        f"Testmail van {settings.app_name}",
+        f"Hoi {user.first_name},\n\nDeze mail komt aan. Meldingen over je diensten komen op "
+        f"dit adres binnen.\n\n{settings.base_url}/account",
+    )
+    if sent:
+        flash(request, f"Testmail verstuurd naar {user.email}. Niets binnen? Kijk ook in je spam.")
+    else:
+        flash(request, "De testmail kon niet worden verstuurd. Probeer het later opnieuw.", "error")
     return redirect("/account#email")
 
 
