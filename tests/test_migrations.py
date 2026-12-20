@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.engine import make_url
 
 from app.db import engine as test_engine
@@ -143,6 +143,22 @@ def test_moving_from_sqlite_keeps_every_row_and_value(scratch_url, tmp_path):
             )
         )
         assert db.scalar(select(User.id).where(User.name == "Nieuw")) == 8
+    target.dispose()
+
+
+def test_the_check_catches_a_changed_value_not_just_a_missing_row(scratch_url, tmp_path):
+    alembic(scratch_url, "upgrade", "head")
+    target = create_engine(scratch_url)
+    old = old_sqlite_file(tmp_path / "ruilingen.db")
+    sqlite_move.copy(old, target)
+    assert sqlite_move.verify(old, target) == []
+
+    with target.begin() as db:  # what a wrong conversion would look like
+        db.execute(text("update users set is_admin = false where id = 1"))
+        db.execute(text("update listings set closed_at = closed_at + interval '1 hour'"))
+    problems = sqlite_move.verify(old, target)
+    assert any(p.startswith("users (1,) is_admin: True in SQLite") for p in problems), problems
+    assert any(p.startswith("listings ") and "closed_at" in p for p in problems), problems
     target.dispose()
 
 

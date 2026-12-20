@@ -4,7 +4,7 @@ Until December 2026 Ruilingen kept everything in one SQLite file. This copies th
 empty Postgres database that is already at the baseline migration, in one transaction: either
 everything arrives, or nothing does. It refuses a file at another schema version than the last
 SQLite one (migrations/sqlite-archive/) and a database that already has data. Afterwards it
-compares the row count of every table.
+compares every table: the row count, then every value of every row.
 
 The SQLite file is never touched, so it stays the way back: it's copied (with its `-wal` file,
 if the app didn't shut down cleanly) to a temporary folder (`/tmp` in the Job) and read from
@@ -114,7 +114,9 @@ def copy(db_file: Path, engine: Engine) -> dict[str, int]:
 
 
 def verify(db_file: Path, engine: Engine) -> list[str]:
-    """Tables whose row count differs between the file and the database (empty = all equal)."""
+    """Differences between the file and the database (empty = identical): per table the row
+    count, then every value of every row, compared by primary key after the same conversion the
+    copy does. Catches a wrong conversion, not just a missing row."""
     with _open(db_file) as src:
         problems = []
         with engine.connect() as dst:
@@ -123,4 +125,39 @@ def verify(db_file: Path, engine: Engine) -> list[str]:
                 after = dst.scalar(select(func.count()).select_from(table))
                 if before != after:
                     problems.append(f"{table.name}: {before} in SQLite, {after} in Postgres")
+                    continue
+                problems += _value_differences(src, dst, table)
         return problems
+
+
+_MAX_REPORTED = 5  # per table; enough to see what's wrong without flooding the log
+
+
+def _value_differences(src: sqlite3.Connection, dst, table) -> list[str]:
+    src_columns = [r[1] for r in src.execute(f'pragma table_info("{table.name}")')]
+    key = [c.name for c in table.primary_key.columns]
+    quoted = ", ".join(f'"{c}"' for c in src_columns)
+    old = {}
+    for row in src.execute(f'select {quoted} from "{table.name}"'):
+        values = {c: _convert(table.c[c], v) for c, v in zip(src_columns, row, strict=True)}
+        old[tuple(values[k] for k in key)] = values
+    new = {}
+    for row in dst.execute(select(*(table.c[c] for c in src_columns))).mappings():
+        new[tuple(row[k] for k in key)] = dict(row)
+    problems = []
+    for pk in sorted(old.keys() | new.keys(), key=repr):
+        a, b = old.get(pk), new.get(pk)
+        if a is None or b is None:
+            where = "SQLite" if b is None else "Postgres"
+            problems.append(f"{table.name} {pk}: alleen in {where}")
+        else:
+            for column in src_columns:
+                if a[column] != b[column]:
+                    problems.append(
+                        f"{table.name} {pk} {column}: {a[column]!r} in SQLite, "
+                        f"{b[column]!r} in Postgres"
+                    )
+        if len(problems) >= _MAX_REPORTED:
+            problems.append(f"{table.name}: (meer verschillen niet getoond)")
+            break
+    return problems
