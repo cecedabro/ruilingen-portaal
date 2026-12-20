@@ -12,6 +12,9 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 ## Unreleased
 
 ## 0.17.0 (2026-12-20)
+- **Waiting for the database at start:** a new pod is refused by the database for a few seconds
+  while the network policy catches up. The entrypoint and the move Job now first run
+  `python -m app.cli wait-for-db 60`, instead of failing and restarting once.
 - **Retries under a crowd:** `run_write` now keeps retrying a cancelled change for up to 8 seconds
   with growing random waits, instead of 10 quick tries. With 50 colleagues posting at the same
   second, a slower server could run out of tries and show an error page.

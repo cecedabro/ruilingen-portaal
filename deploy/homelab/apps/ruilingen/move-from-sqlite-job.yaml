@@ -34,7 +34,7 @@ spec:
           image: ghcr.io/cecedabro/ruilingen-portaal:X.Y.Z  # the release that brings Postgres
           command: ["sh", "-c"]
           args:
-            - alembic upgrade head && python -m app.cli migrate-from-sqlite /old/ruilingen.db
+            - python -m app.cli wait-for-db 60 && alembic upgrade head && python -m app.cli migrate-from-sqlite /old/ruilingen.db
           envFrom:
             - secretRef:
                 name: ruilingen-app
