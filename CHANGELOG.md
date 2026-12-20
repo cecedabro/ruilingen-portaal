@@ -11,6 +11,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
+## 0.17.1 (2026-12-20)
+
 - **Testmail sturen**: Profiel → E-mail has a button that sends a mail to your own address right
   away and says whether the mail server accepted it (or that it failed). At most 3 per person per
   10 minutes, counted in `login_failures` so both pods agree.
