@@ -11,7 +11,7 @@
 `admin-link` creates the user if needed, makes them admin and prints a one-time login link
 (valid 60 minutes). Open it on your phone; you stay logged in there.
 `migrate-from-sqlite` copies the old SQLite file into the (empty) Postgres database and checks
-every table's row count; `--verify` only checks. Backups: docs/runbook.md.
+every table, row by row and value by value; `--verify` only checks. Backups: docs/runbook.md.
 """
 
 import sys
@@ -89,7 +89,7 @@ def _migrate_from_sqlite(db_file: Path, only_verify: bool) -> int:
         return 1
     for problem in problems:
         print(f"VERSCHIL {problem}", file=sys.stderr)
-    print("klopt: elke tabel heeft evenveel rijen" if not problems else "klopt NIET")
+    print("klopt: elke tabel en elke waarde is gelijk" if not problems else "klopt NIET")
     return 1 if problems else 0
 
 

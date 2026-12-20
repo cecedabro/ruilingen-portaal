@@ -12,6 +12,9 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 ## Unreleased
 
 ## 0.17.0 (2026-12-20)
+- **Stricter move check:** after copying, `migrate-from-sqlite` now compares every value of every
+  row (by primary key, after the same conversion), not just the row counts, so a wrong
+  conversion can't pass as "klopt". It ends with `klopt: elke tabel en elke waarde is gelijk`.
 - **Waiting for the database at start:** a new pod is refused by the database for a few seconds
   while the network policy catches up. The entrypoint and the move Job now first run
   `python -m app.cli wait-for-db 60`, instead of failing and restarting once.

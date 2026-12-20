@@ -171,10 +171,14 @@ names and pull its image.
    kubectl -n ruilingen apply -f move-from-sqlite-job.yaml
    kubectl -n ruilingen logs -f job/ruilingen-move-from-sqlite
    ```
-   It creates the tables, copies everything in one transaction and ends with
-   `klopt: elke tabel heeft evenveel rijen`, or with what's wrong (then nothing was copied; the
-   SQLite file is only read, also when the old app left changes in `ruilingen.db-wal`: those
-   are copied along and included).
+   It creates the tables, copies everything in one transaction, then compares every table row
+   by row and value by value, and ends with `klopt: elke tabel en elke waarde is gelijk`.
+   - A copy error (a value Postgres refuses): nothing was copied; the log names the row.
+   - `VERSCHIL …` lines and `klopt NIET`: the data is in Postgres but differs. **Don't go up**:
+     empty the database (`drop schema public cascade; create schema public;` as the owner of
+     `ruilingen`), fix the cause, run the Job again.
+   The SQLite file is only read, also when the old app left changes in `ruilingen.db-wal`:
+   those are copied along and included.
 5. **Up.** Commit `replicas: 2` in homelab. Check: two pods `1/1 Running`, `/healthz`, log in,
    the board shows the shifts, a test reaction works. Post the "back" message.
 
