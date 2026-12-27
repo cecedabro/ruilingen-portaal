@@ -65,12 +65,12 @@
 <section class="form" id="email">
   <h2>E-mail</h2>
   {% if user.email %}
-  <p>Als iemand op je dienst reageert, krijg je een mail op <b>{{ user.email }}</b>.</p>
+  <p>Als iemand op je dienst reageert, krijg je een mail op <b>{{ user.email | mask_email }}</b>.</p>
   {% else %}
   <p class="meta">Optioneel: een mail als iemand op je dienst reageert. Zonder e-mailadres zie je het alleen bij het belletje.</p>
   {% endif %}
   {% if pending_email %}
-  <p><span class="status wait">Wacht op bevestiging</span> <span class="meta">Open de link in de mail die we naar {{ pending_email }} stuurden.</span></p>
+  <p><span class="status wait">Wacht op bevestiging</span> <span class="meta">Open de link in de mail die we naar {{ pending_email | mask_email }} stuurden.</span></p>
   {% endif %}
 
   {% if user.email %}

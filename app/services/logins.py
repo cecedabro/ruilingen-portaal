@@ -90,6 +90,14 @@ def normalise_email(email: str) -> str:
     return (email or "").strip().lower()
 
 
+def mask_email(email: str) -> str:
+    """`d•••@v•••.nl`: enough to recognise your own address. Profiel shows it like this because
+    an admin can make a login link for a member, and must not learn the address that way."""
+    name, _, domain = email.partition("@")
+    host, dot, tld = domain.rpartition(".")
+    return f"{name[:1]}•••@{host[:1]}•••{dot}{tld}"
+
+
 def _too_many_links(db: Session, settings: Settings, user: User) -> bool:
     recent = db.scalar(
         select(func.count(LoginToken.id)).where(

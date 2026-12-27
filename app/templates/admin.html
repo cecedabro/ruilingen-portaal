@@ -18,7 +18,7 @@
     <input id="userlink" value="{{ user_link[1] }}" readonly>
     <button class="btn" type="button" data-copy="userlink" hidden>Kopiëren</button>
   </div>
-  <p class="meta">Voor een nieuwe of kwijtgeraakte telefoon. Eén keer bruikbaar, 24 uur geldig. Stuur hem alleen naar {{ user_link[0].name }} zelf.</p>
+  <p class="meta">Voor een nieuwe of kwijtgeraakte telefoon. Eén keer bruikbaar, 24 uur geldig. Stuur hem alleen naar {{ user_link[0].name }} zelf en open hem niet zelf: dan is hij opgebruikt.</p>
 </div>
 {% endif %}
 
@@ -97,10 +97,11 @@
 <section class="form" id="leden">
   <h2>Leden ({{ users | length }})</h2>
   <ul class="members">
-    {% for u in users %}
+    {% for u, has_email in users %}
     <li>
       <div class="mhead">
         <b>{{ u.name }}</b>{% if u.is_admin %}<span class="pill ok">beheerder</span>{% endif %}{% if u.id == user.id %}<span class="meta">jij</span>{% endif %}
+        <span class="meta">{{ "e-mail ingesteld" if has_email else "geen e-mail" }}</span>
       </div>
       <div class="actions">
         <form class="inline" method="post" action="/beheer/users/{{ u.id }}/admin"{% if u.id == user.id and u.is_admin %} data-confirm="Jezelf geen beheerder meer maken?"{% endif %}><button class="linkish" type="submit">{{ "Geen beheerder meer" if u.is_admin else "Beheerder maken" }}</button></form>
