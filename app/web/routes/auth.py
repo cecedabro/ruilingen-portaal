@@ -43,7 +43,11 @@ def login_mail(
     ratelimit.record_failure(db, "loginmail", ip)  # every request counts, known address or not
     logins.request_login_mail(db, settings, email)
     send_queued(db, background)
-    flash(request, "Hoort dit adres bij een account? Dan krijg je zo een mail met een inloglink.")
+    flash(
+        request,
+        "Hoort dit adres bij een account? Dan krijg je zo een mail met een inloglink. "
+        "Geen mail? Kijk in je spam, of vraag een beheerder om een inloglink.",
+    )
     return redirect("/login")
 
 

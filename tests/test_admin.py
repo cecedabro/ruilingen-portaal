@@ -185,3 +185,16 @@ def test_old_invite_links_can_be_cleared():
     _, member = admin_client("Tweede Admin")
     member_user = make_user("Gewoon Lid")
     assert login(TestClient(app), member_user).post("/beheer/links/opruimen").status_code == 403
+
+
+def test_member_list_says_whether_there_is_an_email_but_not_which():
+    make_user("Lotte Visser")
+    with SessionLocal() as s:
+        s.add(User(name="Daan Bakker"))
+        s.commit()
+    _, a = admin_client()
+    members = a.get("/beheer").text.split('class="members"')[1].split("</ul>")[0]
+    lotte = members.split("<b>Lotte Visser</b>")[1].split("</li>")[0]
+    daan = members.split("<b>Daan Bakker</b>")[1].split("</li>")[0]
+    assert "e-mail ingesteld" in lotte and "geen e-mail" in daan
+    assert "@" not in members

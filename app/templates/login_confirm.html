@@ -10,7 +10,8 @@
   </form>
 {% else %}
   <h2>Deze link werkt niet meer</h2>
-  <p>Hij is verlopen of al gebruikt.</p>
+  <p>Hij is verlopen of al gebruikt. Elke inloglink werkt maar één keer.</p>
+  <p>{% if settings.mail_enabled %}<a href="/login">Mail jezelf een nieuwe</a>, of vraag{% else %}Vraag{% endif %} een beheerder om een nieuwe.</p>
 {% endif %}
 </div>
 {% endblock %}

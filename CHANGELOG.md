@@ -11,6 +11,12 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
+- **Beheer → Leden** shows per member "e-mail ingesteld" or "geen e-mail", never the address.
+- A used or expired login link says it works once and how to get a new one; Beheer warns not to
+  open someone's login link yourself; the login-mail message says what to do when no mail comes.
+
+Schema change: none. New secret keys: none. Manifest changes: none.
+
 ## 0.17.2 (2026-12-27)
 
 - **Back into your account:** joining with a name that already exists now explains that you have
