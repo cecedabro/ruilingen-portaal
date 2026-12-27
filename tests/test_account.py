@@ -124,7 +124,7 @@ def test_account_shows_address_pending_state_and_remove():
 
     d.post("/account/email", data={"email": "daan@voorbeeld.nl"})
     page = d.get("/account").text
-    assert "Wacht op bevestiging" in page and "daan@voorbeeld.nl" in page
+    assert "Wacht op bevestiging" in page and "d•••@v•••.nl" in page
     assert _email_of("Daan Bakker") is None  # not saved before it's confirmed
 
     _confirm_email(d, "daan@voorbeeld.nl")
@@ -167,7 +167,7 @@ def test_test_mail_goes_to_your_own_address_and_is_limited(people):
     assert "Testmail sturen" in d.get("/account").text
     mail.outbox.clear()
     r = d.post("/account/email/test", follow_redirects=True)
-    assert "Testmail verstuurd naar daan@voorbeeld.nl" in r.text
+    assert "Testmail verstuurd naar d•••@v•••.nl" in r.text
     assert [m["To"] for m in mail.outbox] == ["daan@voorbeeld.nl"]
     assert "Testmail" in mail.outbox[0]["Subject"]
 
@@ -179,16 +179,18 @@ def test_test_mail_goes_to_your_own_address_and_is_limited(people):
     assert mail.outbox == []
 
 
-def test_test_mail_says_so_when_sending_fails(people, monkeypatch):
+def test_test_mail_says_so_when_sending_fails(people, monkeypatch, caplog):
     _, d = people["daan"]
     _confirm_email(d, "daan@voorbeeld.nl")
 
     def broken(settings, msg):
-        raise OSError("mail server down")
+        raise OSError("mail server down for daan@voorbeeld.nl")
 
     monkeypatch.setattr(mail, "_deliver", broken)
+    caplog.clear()
     r = d.post("/account/email/test", follow_redirects=True)
     assert "kon niet worden verstuurd" in r.text
+    assert "sending mail failed: OSError" in caplog.text and "@" not in caplog.text
 
 
 def test_no_test_mail_button_without_an_address():

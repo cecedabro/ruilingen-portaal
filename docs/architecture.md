@@ -159,8 +159,10 @@ There are no passwords. Ways in:
 - **Open redirects:** `?next=` only accepts local paths (`safe_next`).
 - **Behind the tunnel:** uvicorn runs with `--proxy-headers`, so `request.client.host` is the
   real client IP from `X-Forwarded-For`.
-- **Privacy:** only a name is required; email is optional and only for notifications. Old
-  listings, notifications and tokens are deleted after `RETENTION_DAYS` (housekeeping loop in
+- **Privacy:** only a name is required; email is optional, for notifications and login links. An
+  address is never shown in full in Beheer or Profiel, and failed mail is logged without it. The one
+  exception is the Cc of the mail to planning, for the two people of a swap. Old listings,
+  notifications and tokens are deleted after `RETENTION_DAYS` (housekeeping loop in
   main.py). Members (or admins) can delete an account with everything in it.
 
 ## Who was first, and concurrency

@@ -1,7 +1,7 @@
 """Members: names, the admin role, and deleting accounts."""
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, defer
 
 from app.models import Listing, ListingStatus, User
 from app.services.errors import NameTaken, UserError
@@ -35,9 +35,16 @@ def save_profile(db: Session, user: User, name: str, email_notifications: bool) 
         user.email_notifications = email_notifications
 
 
-def all_members(db: Session) -> list[User]:
-    """Admins first, then by name."""
-    return list(db.scalars(select(User).order_by(User.is_admin.desc(), func.lower(User.name))))
+def all_members(db: Session) -> list[tuple[User, bool]]:
+    """For Beheer: every member and whether they have an email address. Admins first, then by
+    name. Postgres answers only yes or no: the address is not in the query's result, and reading
+    `user.email` on one of these raises an error instead of quietly fetching it."""
+    rows = db.execute(
+        select(User, User.email.is_not(None))
+        .options(defer(User.email, raiseload=True))
+        .order_by(User.is_admin.desc(), func.lower(User.name))
+    )
+    return [(user, has_email) for user, has_email in rows]
 
 
 def _admin_count(db: Session) -> int:

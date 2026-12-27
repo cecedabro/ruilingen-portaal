@@ -145,7 +145,11 @@ def test_email(request: Request, user=Depends(require_user), db=Depends(get_db))
         f"dit adres binnen.\n\n{settings.base_url}/account",
     )
     if sent:
-        flash(request, f"Testmail verstuurd naar {user.email}. Niets binnen? Kijk ook in je spam.")
+        flash(
+            request,
+            f"Testmail verstuurd naar {logins.mask_email(user.email)}. "
+            "Niets binnen? Kijk ook in je spam.",
+        )
     else:
         flash(request, "De testmail kon niet worden verstuurd. Probeer het later opnieuw.", "error")
     return redirect("/account#email")

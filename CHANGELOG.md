@@ -11,7 +11,12 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
-- **Beheer → Leden** shows per member "e-mail ingesteld" or "geen e-mail", never the address.
+## 0.17.3 (2026-12-27)
+
+- **Beheer → Leden** shows per member "e-mail ingesteld" or "geen e-mail", never the address:
+  the database only answers yes or no.
+- Profiel shows your address shortened (`d•••@v•••.nl`), so an admin who opens a member's login
+  link can't read it there. Mail errors in the logs no longer contain the address.
 - A used or expired login link says it works once and how to get a new one; Beheer warns not to
   open someone's login link yourself; the login-mail message says what to do when no mail comes.
 
