@@ -2,10 +2,12 @@
 
 from datetime import timedelta
 
+import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import event, select
+from sqlalchemy.exc import InvalidRequestError
 
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.main import app
 from app.models import (
     InviteLink,
@@ -14,7 +16,7 @@ from app.models import (
     User,
     utcnow,
 )
-from app.services import appdata
+from app.services import appdata, members
 from tests.conftest import login, make_user
 from tests.helpers import (
     admin_client,
@@ -185,3 +187,47 @@ def test_old_invite_links_can_be_cleared():
     _, member = admin_client("Tweede Admin")
     member_user = make_user("Gewoon Lid")
     assert login(TestClient(app), member_user).post("/beheer/links/opruimen").status_code == 403
+
+
+def test_member_list_says_whether_there_is_an_email_but_not_which():
+    make_user("Lotte Visser")
+    with SessionLocal() as s:
+        s.add(User(name="Daan Bakker"))
+        s.commit()
+    _, a = admin_client()
+    listed = a.get("/beheer").text.split('class="members"')[1].split("</ul>")[0]
+    lotte = listed.split("<b>Lotte Visser</b>")[1].split("</li>")[0]
+    daan = listed.split("<b>Daan Bakker</b>")[1].split("</li>")[0]
+    assert "e-mail ingesteld" in lotte and "geen e-mail" in daan
+    assert "@" not in listed
+
+
+def test_the_member_query_does_not_fetch_addresses():
+    make_user("Lotte Visser")
+    seen = []
+
+    def record(conn, cursor, statement, *args):
+        seen.append(statement.split(" FROM ")[0])
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        with SessionLocal() as s:
+            [(lotte, has_email)] = members.all_members(s)
+            assert has_email is True
+            with pytest.raises(InvalidRequestError):
+                _ = lotte.email
+    finally:
+        event.remove(engine, "before_cursor_execute", record)
+    assert len(seen) == 1 and seen[0].count("users.email ") == 1  # only "email IS NOT NULL"
+    assert "users.email IS NOT NULL" in seen[0]
+
+
+def test_admin_opening_a_members_login_link_does_not_see_the_address():
+    lotte = make_user("Lotte Visser")
+    _, a = admin_client()
+    page = a.post(f"/beheer/users/{lotte.id}/link").text
+    path = page.split('id="userlink" value="http://testserver')[1].split('"')[0]
+    a.post(path)
+    page = a.get("/account").text
+    assert "Lotte Visser" in page and "l•••@v•••.nl" in page
+    assert "lotte.visser@voorbeeld.nl" not in page

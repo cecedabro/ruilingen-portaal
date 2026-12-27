@@ -40,6 +40,12 @@ def _deliver(settings: Settings, msg: EmailMessage) -> None:
         log.info("mail to %s: %s\n%s", msg["To"], msg["Subject"], msg.get_content())
 
 
+def _log_failure(e: Exception) -> None:
+    """The kind of error and the server's code only: SMTP errors quote the address, and logs
+    must not contain it."""
+    log.error("sending mail failed: %s %s", type(e).__name__, getattr(e, "smtp_code", ""))
+
+
 def send(settings: Settings, to: str, subject: str, body: str) -> None:
     """Send one mail. Errors are logged, never raised: a failed notification must not
     break the action that triggered it."""
@@ -47,8 +53,8 @@ def send(settings: Settings, to: str, subject: str, body: str) -> None:
         return
     try:
         _deliver(settings, build(settings, to, subject, body))
-    except Exception:
-        log.exception("sending mail to %s failed", to)
+    except Exception as e:
+        _log_failure(e)
 
 
 def send_checked(settings: Settings, to: str, subject: str, body: str) -> bool:
@@ -58,7 +64,7 @@ def send_checked(settings: Settings, to: str, subject: str, body: str) -> bool:
         return False
     try:
         _deliver(settings, build(settings, to, subject, body))
-    except Exception:
-        log.exception("sending test mail to %s failed", to)
+    except Exception as e:
+        _log_failure(e)
         return False
     return True

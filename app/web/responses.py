@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app import mail
 from app.config import get_settings
 from app.models import User
-from app.services import board
+from app.services import board, logins
 from app.services.errors import UserError
 from app.services.transaction import queued_mails, run_write
 from app.shifts import (
@@ -30,6 +30,7 @@ from app.shifts import (
 
 APP_DIR = Path(__file__).resolve().parent.parent
 templates = Jinja2Templates(directory=APP_DIR / "templates")
+templates.env.filters["mask_email"] = logins.mask_email
 
 
 def static_version() -> str:
