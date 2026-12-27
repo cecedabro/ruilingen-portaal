@@ -1,14 +1,16 @@
 """Getting in: invite links (/join), one-time login links (/login/<token>), and confirming a
-notification address (/email/<token>). There is no password and no email login."""
+notification address (/email/<token>). There is no password; someone with a confirmed address
+can have a login link mailed (/login)."""
 
-from fastapi import APIRouter, Depends, Form, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from fastapi.responses import HTMLResponse
 
+from app.config import get_settings
 from app.db import get_db
 from app.services import invites, logins, ratelimit
-from app.services.errors import UserError
+from app.services.errors import NameTaken, UserError
 from app.services.transaction import run_write
-from app.web.responses import flash, redirect, render, safe_next
+from app.web.responses import flash, redirect, render, safe_next, send_queued
 from app.web.session import current_user, log_in, log_out
 
 router = APIRouter()
@@ -19,6 +21,30 @@ def login_page(request: Request, next: str | None = None, user=Depends(current_u
     if user:
         return redirect(safe_next(next, "/aangeboden"))
     return render(request, "login.html")
+
+
+LOGIN_MAILS_PER_IP = 20  # per 10 minutes (ratelimit.WINDOW); colleagues can share one wifi
+
+
+@router.post("/login")
+def login_mail(
+    request: Request, background: BackgroundTasks, email: str = Form(""), db=Depends(get_db)
+):
+    """Mail a login link to a confirmed address. Same answer whether it's known or not."""
+    settings = get_settings()
+    if not settings.mail_enabled:
+        return redirect("/login")
+    ip = _ip(request)
+    try:
+        ratelimit.check(db, "loginmail", ip, limit=LOGIN_MAILS_PER_IP)
+    except UserError as e:
+        flash(request, str(e), "error")
+        return redirect("/login")
+    ratelimit.record_failure(db, "loginmail", ip)  # every request counts, known address or not
+    logins.request_login_mail(db, settings, email)
+    send_queued(db, background)
+    flash(request, "Hoort dit adres bij een account? Dan krijg je zo een mail met een inloglink.")
+    return redirect("/login")
 
 
 @router.post("/logout")
@@ -34,9 +60,9 @@ def _ip(request: Request) -> str:
 # ---------------------------------------------------------------- invite links
 
 
-def _join_page(request, db, code: str, name: str = "", error: str = "", status_code=200):
+def _join_page(request, db, code: str, status_code=200, **ctx):
     link = invites.usable_link(db, code)
-    return render(request, "join.html", link=link, name=name, error=error, status_code=status_code)
+    return render(request, "join.html", link=link, status_code=status_code, **ctx)
 
 
 @router.get("/join/{code}", response_class=HTMLResponse)
@@ -47,11 +73,22 @@ def join_form(request: Request, code: str, user=Depends(current_user), db=Depend
 
 
 @router.post("/join/{code}", response_class=HTMLResponse)
-def join_submit(request: Request, code: str, name: str = Form(""), db=Depends(get_db)):
+def join_submit(
+    request: Request,
+    code: str,
+    name: str = Form(""),
+    user=Depends(current_user),
+    db=Depends(get_db),
+):
+    if user:  # an old join page that was still open: they're in already
+        return redirect("/aangeboden")
     ip = _ip(request)
     try:
         ratelimit.check(db, "join", ip)
         user = run_write(db, invites.join, code, name)
+    except NameTaken:
+        db.rollback()
+        return _join_page(request, db, code, name=name, taken=True, status_code=422)
     except UserError as e:
         db.rollback()
         dead = invites.usable_link(db, code) is None
@@ -59,7 +96,7 @@ def join_submit(request: Request, code: str, name: str = Form(""), db=Depends(ge
             ratelimit.record_failure(db, "join", ip)
         # A dead link already says so on the page; only the slow-down needs its own message.
         shown = str(e) if not dead or str(e).startswith("Te veel") else ""
-        return _join_page(request, db, code, name, shown, status_code=422)
+        return _join_page(request, db, code, name=name, error=shown, status_code=422)
     log_in(request, user)
     if user.is_admin:
         flash(request, "Welkom! Je bent beheerder: zie Beheer onderaan de pagina.")

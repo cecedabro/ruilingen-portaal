@@ -11,6 +11,14 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
+- **Back into your account:** joining with a name that already exists now explains that you have
+  an account but aren't logged in in this browser, and links to `/login`. There, someone with a
+  confirmed address can have a login link mailed. The page never says whether an address is known.
+- Submitting an old join page while already logged in goes to the boards instead of "naam is al
+  in gebruik".
+
+Schema change: none. New secret keys: none. Manifest changes: none.
+
 ## 0.17.1 (2026-12-20)
 
 - **Testmail sturen**: Profiel → E-mail has a button that sends a mail to your own address right

@@ -44,10 +44,37 @@ def test_one_time_link_needs_a_click_and_works_once():
     assert "verlopen of al gebruikt" in r.text
 
 
-def test_no_email_login():
+def test_login_link_by_mail_and_the_same_answer_for_an_unknown_address():
+    make_user("Lotte Visser")
     client = TestClient(app)
-    assert 'name="email"' not in client.get("/login").text
-    assert client.post("/login", data={"email": "x@voorbeeld.nl"}).status_code == 405
+    known = client.post("/login", data={"email": " Lotte.Visser@voorbeeld.nl"})
+    assert [m["To"] for m in mail.outbox] == ["lotte.visser@voorbeeld.nl"]
+    path = mail.outbox[0].get_content().split("http://testserver")[1].split()[0]
+    unknown = TestClient(app).post("/login", data={"email": "x@voorbeeld.nl"})
+    assert len(mail.outbox) == 1
+    assert "Dan krijg je zo een mail" in known.text and known.text == unknown.text
+    client.post(path)
+    assert "Lotte Visser" in client.get("/aangeboden").text
+
+
+def test_login_mails_are_limited_per_person_and_per_ip():
+    make_user("Lotte Visser")
+    client = TestClient(app)
+    for _ in range(20):
+        client.post("/login", data={"email": "lotte.visser@voorbeeld.nl"})
+    assert len(mail.outbox) == get_settings().login_mails_per_hour
+    r = client.post("/login", data={"email": "lotte.visser@voorbeeld.nl"})
+    assert "Te veel pogingen" in r.text
+
+
+def test_unconfirmed_or_blocked_gets_no_login_mail():
+    user = make_user("Lotte Visser", is_active=False)
+    d = join(TestClient(app), "Daan Bakker")
+    d.post("/account/email", data={"email": "daan@voorbeeld.nl"})  # never confirmed
+    mail.outbox.clear()
+    for address in (user.email, "daan@voorbeeld.nl", ""):
+        TestClient(app).post("/login", data={"email": address})
+    assert mail.outbox == []
 
 
 def test_blocked_user_is_logged_out(people):
@@ -101,6 +128,18 @@ def test_join_rejects_bad_code_and_taken_name():
         code = invites.main_link(s).code
     r = client.post(f"/join/{code}", data={"name": "thijs de boer"})
     assert r.status_code == 422 and "al in gebruik" in r.text
+    assert "in deze browser niet ingelogd" in r.text and 'href="/login"' in r.text
+
+
+def test_invite_link_while_logged_in_goes_to_the_boards():
+    client = join(TestClient(app), "Thijs de Boer")
+    with SessionLocal() as s:
+        path = f"/join/{invites.main_link(s).code}"
+    for r in (
+        client.get(path, follow_redirects=False),
+        client.post(path, data={"name": "Thijs de Boer"}, follow_redirects=False),  # old page
+    ):
+        assert r.status_code == 303 and r.headers["location"] == "/aangeboden"
 
 
 def test_device_link_logs_in_second_device():

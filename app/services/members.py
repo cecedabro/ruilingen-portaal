@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.models import Listing, ListingStatus, User
-from app.services.errors import UserError
+from app.services.errors import NameTaken, UserError
 from app.services.listings import remove_listing
 
 MAX_NAME = 60
@@ -23,10 +23,7 @@ def check_name(db: Session, name: str, exclude_id: int | None = None) -> str:
     if exclude_id is not None:
         stmt = stmt.where(User.id != exclude_id)
     if db.scalar(stmt) is not None:
-        raise UserError(
-            "Die naam is al in gebruik. Ben jij dat op een ander apparaat? "
-            "Koppel dit apparaat via Profiel op je andere apparaat, of vraag een beheerder."
-        )
+        raise NameTaken("Die naam is al in gebruik.")
     return name
 
 

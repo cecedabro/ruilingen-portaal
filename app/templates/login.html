@@ -2,8 +2,22 @@
 {% block title %}Inloggen · {{ settings.app_name }}{% endblock %}
 {% block content %}
 <div class="form narrow">
-  <h2>Meedoen</h2>
+  <h2>Nieuw hier?</h2>
   <p>Open de link uit de groepsapp.</p>
-  <p class="meta">Doe je al mee, maar zit je op een nieuw apparaat? Koppel het via Profiel op je andere apparaat, of vraag een beheerder om een inloglink.</p>
+</div>
+<div class="form narrow">
+  <h2>Al een account?</h2>
+  <p>Je login zit in de browser waarin je eerder inlogde. Probeer die eerst.</p>
+  {% if settings.mail_enabled %}
+  <form class="stack" method="post" action="/login">
+    <div class="field"><label for="login-email">E-mailadres uit je Profiel</label>
+      <input id="login-email" name="email" type="email" required autocomplete="email" placeholder="naam@voorbeeld.nl"></div>
+    <div><button class="btn primary" type="submit">Mail me een inloglink</button></div>
+  </form>
+  <p class="meta">Geen e-mailadres ingesteld? Vraag een beheerder om een inloglink.</p>
+  {% else %}
+  <p>Lukt dat niet? Vraag een beheerder om een inloglink.</p>
+  {% endif %}
+  <p class="meta">Nog ingelogd op een ander apparaat? Ga daar naar Profiel → <b>Ander apparaat koppelen</b>.</p>
 </div>
 {% endblock %}
