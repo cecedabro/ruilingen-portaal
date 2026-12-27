@@ -11,6 +11,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
+## 0.17.2 (2026-12-27)
+
 - **Back into your account:** joining with a name that already exists now explains that you have
   an account but aren't logged in in this browser, and links to `/login`. There, someone with a
   confirmed address can have a login link mailed. The page never says whether an address is known.
