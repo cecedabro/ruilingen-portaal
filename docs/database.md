@@ -149,9 +149,10 @@ logging in.
 
 ### `login_failures`: guessing attempts
 
-One row per failed invite-code or login-link attempt: `bucket` (`join` or `login`), `ip` (the
+One row per failed invite-code or login-link attempt (`bucket` `join` or `login`; `ip` is the
 real client IP) and `at`. Ten in ten minutes from one address and `services/ratelimit.py` says
-"Te veel pogingen". In a table rather than in memory, so both app pods count the same attempts;
+"Te veel pogingen". Two buckets count every request instead of failures: `loginmail` (a login
+link by mail, 20 per IP) and `testmail` (3 per person, with `user:<id>` in `ip`). In a table rather than in memory, so both app pods count the same attempts;
 housekeeping deletes rows older than ten minutes.
 
 ### `app_settings`: runtime settings

@@ -90,6 +90,36 @@ def normalise_email(email: str) -> str:
     return (email or "").strip().lower()
 
 
+def _too_many_links(db: Session, settings: Settings, user: User) -> bool:
+    recent = db.scalar(
+        select(func.count(LoginToken.id)).where(
+            LoginToken.user_id == user.id, LoginToken.created_at > utcnow() - timedelta(hours=1)
+        )
+    )
+    return recent >= settings.login_mails_per_hour
+
+
+def request_login_mail(db: Session, settings: Settings, email: str) -> None:
+    """Queue a login link for the member with this confirmed address. Does nothing for an
+    unknown address or after too many links; the page says the same either way, so nobody can
+    use it to find out who has an account."""
+    email = normalise_email(email)
+    user = db.scalar(select(User).where(User.email == email, User.is_active)) if email else None
+    if user is None or _too_many_links(db, settings, user):
+        return
+    link = make_link(db, settings, user)
+    queue_mail(
+        db,
+        QueuedMail(
+            email,
+            f"Inloggen bij {settings.app_name}",
+            f"Hoi {user.first_name},\n\nOpen deze link in de browser die je altijd gebruikt:\n\n"
+            f"{link}\n\nHij werkt één keer, {settings.login_link_minutes} minuten lang.\n\n"
+            "Niet zelf aangevraagd? Dan kun je deze mail negeren.",
+        ),
+    )
+
+
 def request_email_change(db: Session, settings: Settings, user: User, email: str) -> str:
     """Queue a verification mail for a new address. It's only saved once confirmed."""
     email = normalise_email(email)
@@ -99,12 +129,7 @@ def request_email_change(db: Session, settings: Settings, user: User, email: str
         raise UserError("Dit e-mailadres staat al ingesteld.")
     if db.scalar(select(User.id).where(User.email == email, User.id != user.id)):
         raise UserError("Dat e-mailadres hoort al bij iemand anders.")
-    recent = db.scalar(
-        select(func.count(LoginToken.id)).where(
-            LoginToken.user_id == user.id, LoginToken.created_at > utcnow() - timedelta(hours=1)
-        )
-    )
-    if recent >= settings.login_mails_per_hour:
+    if _too_many_links(db, settings, user):
         raise UserError("Te veel mails verstuurd. Probeer het over een uur opnieuw.")
     link = make_link(db, settings, user, email=email, minutes=60 * EMAIL_LINK_HOURS)
     queue_mail(
