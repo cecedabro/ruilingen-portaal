@@ -136,12 +136,13 @@ turns it into an error flash and the same redirect.
 
 ## Login and security
 
-There are no passwords and no email login. Ways in:
+There are no passwords. Ways in:
 
 | How | Where | Notes |
 |---|---|---|
 | Invite link `/join/<code>` | group chat description, or extra links from Beheer | ask a unique name, then log in |
 | One-time login link `/login/<token>` | Account → "Ander apparaat koppelen", or Beheer → Inloglink | single use, 20 min (admin: 24 h), stored hashed |
+| Login link by mail | `/login`, "Mail me een inloglink" | only to a confirmed address; the page answers the same for an unknown one; 5 links per person per hour, 20 requests per IP per 10 min |
 | `python -m app.cli admin-link "Name"` | server shell | bootstrap the first admin |
 
 - **Guessing:** `services/ratelimit.py` counts failed `/join` and `/login/<token>` attempts per
