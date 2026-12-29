@@ -18,6 +18,7 @@ from app import mail  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import User  # noqa: E402
+from app.services import live  # noqa: E402
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -36,6 +37,7 @@ def fresh_db(schema):
     with engine.begin() as conn:
         conn.exec_driver_sql(f"TRUNCATE {tables} RESTART IDENTITY CASCADE")
     mail.outbox.clear()
+    live.forget()
     yield
 
 

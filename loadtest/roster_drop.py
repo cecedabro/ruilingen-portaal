@@ -13,8 +13,10 @@ Run it like locustfile.py (same users.json, same settings; loadtest/README.md, "
 Every posted shift gets its own note ("Roosterdrop Load 07 #2"), so `seed_load --check` can tell
 whether each one was saved exactly once; compare its count with "posted" at the end of the run.
 
-Extra settings: DROP_AFTER (45), SHIFTS_EACH (5), HOLD (180: how long the whole run takes after
-the ramp, so including the wait).
+Meanwhile everyone's phone keeps the live board up to date, as app.js does (LIVE=0: not).
+
+Extra settings: DROP_AFTER (45), SHIFTS_EACH (5), LIVE (1), HOLD (180: how long the whole run
+takes after the ramp, so including the wait).
 """
 
 import os
@@ -30,6 +32,7 @@ from locust import events
 
 DROP_AFTER = int(os.environ.get("DROP_AFTER", "45"))
 SHIFTS_EACH = int(os.environ.get("SHIFTS_EACH", "5"))
+LIVE = os.environ.get("LIVE", "1") == "1"
 
 drop_at = 0.0
 posted = 0
@@ -57,6 +60,9 @@ def _set_the_clock(**_kw):
 class RosterDrop(base.Colleague):
     def drop(self):
         """This colleague's whole evening: post everything, then scramble until the run ends."""
+        if LIVE:
+            watcher = gevent.spawn(self.watch_the_board)
+            self.environment.events.test_stop.add_listener(lambda **_kw: watcher.kill(block=False))
         self.page("/plaatsen")
         gevent.sleep(max(0, drop_at - time.time()))
         self.client.close()  # fresh connection, see locustfile.post_a_shift
@@ -70,6 +76,22 @@ class RosterDrop(base.Colleague):
             for action in random.sample([self.geven, self.take_a_shift, self.confirm], 2):
                 self.wait()
                 action()
+
+    def watch_the_board(self):
+        """Like app.js on an open board: what's on it every 5 seconds, then the changed cards."""
+        known = {}
+        while True:
+            gevent.sleep(random.uniform(4, 6))
+            with self.client.get("/live/aangeboden", name="live", catch_response=True) as r:
+                if r.status_code != 200 or "/login" in r.url:
+                    r.failure(f"{r.status_code} {r.url}")
+                    continue
+                cards = dict(r.json()["cards"])
+            new = [str(i) for i, stamp in cards.items() if known.get(i) != stamp][:200]
+            if new:
+                url = "/live/aangeboden?kaarten=" + ",".join(new)
+                self.client.get(url, name="live: changed cards")
+            known = {i: s for i, s in cards.items() if str(i) in new or i in known}
 
     def post_mine(self, n: int, name: str):
         global posted

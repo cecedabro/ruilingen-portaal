@@ -35,6 +35,7 @@ app/
   mail.py            optional SMTP sending (notifications only)
   cli.py             server-shell commands: admin-link, join-link, set-list, migrate-from-sqlite
   services/          business rules, one module per area
+    live.py            what changed on an open board: shared snapshot, a stamp per card
     board.py           what the boards show: ordering, posting rank, filters (incl. "vanaf" time), day picker
     listings.py        post / react / confirm / withdraw / remove (+ undo); Deal (a completed swap)
     invites.py         invite links: the group-chat link, extra links, admin links
@@ -106,6 +107,10 @@ turns it into an error flash and the same redirect.
     (with an `X-Prefetch` header) and links swap `<body>` in place instead of reloading. A
     background fetch never uses up flash messages (`render()` checks the header), and
     `/meldingen` is never prefetched because opening it marks notifications read;
+  - *live boards*: while Geven or Nemen is on screen it asks `/live/…` every 5 seconds which
+    cards are on it ([id, stamp] pairs) and fetches only the new and changed ones. Everyone
+    shares one snapshot per pod per 2 seconds (`services/live.py`), so many open phones cost
+    little. A card you have open is left alone, and what you're looking at stays in place;
   - filters apply on change; Geven/Nemen switches without a request; a dagdeel fills in typical times;
   - copy buttons, "are you sure?" dialogs, the theme button (light → dark → roze, cookie
     `theme`), the pill editor for zalen and werkplekken on Beheer.

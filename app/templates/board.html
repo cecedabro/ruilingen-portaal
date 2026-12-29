@@ -1,12 +1,11 @@
 {% extends "base.html" %}
-{% import "_macros.html" as m %}
 {% block title %}{{ "Geven" if kind == "offer" else "Nemen" }} · {{ settings.app_name }}{% endblock %}
 {% block content %}
 {% set path = "/aangeboden" if kind == "offer" else "/gezocht" %}
 <form class="filter" method="get" action="{{ path }}" data-autosubmit>
   <details {% if flt.active or by_start_time %}open{% endif %}>
     <summary>
-      <span>Filter{% if flt.active %} <b class="count">{{ items | length }} van {{ total }}</b>{% endif %}</span>
+      <span>Filter{% if flt.active %} <b class="count" data-live-count>{{ items | length }} van {{ total }}</b>{% endif %}</span>
       {% if flt.active %}<a class="linkish" href="{{ path }}">Wissen</a>{% endif %}
     </summary>
     <fieldset class="daypick">
@@ -34,11 +33,6 @@
     </div>
   </details>
 </form>
-{% if items %}
-<div class="list">
-  {% for l in items %}{{ m.shift(l, user, next=here, rank=ranks[l.id], halls=halls, workplaces=workplaces, my_offers=my_offers) }}{% endfor %}
-</div>
-{% else %}
-<div class="empty">{% if flt.active %}Niks met deze filters. <a href="{{ path }}">Filters wissen</a>{% else %}Nog geen diensten. <a href="/plaatsen{{ '?soort=gezocht' if kind == 'wanted' }}">Plaats er een</a>{% endif %}</div>
-{% endif %}
+<div class="list" data-live="/live{{ path }}" data-live-at="{{ live_at }}">{% include "_cards.html" %}</div>
+<div class="empty" data-live-empty {% if items %}hidden{% endif %}>{% if flt.active %}Niks met deze filters. <a href="{{ path }}">Filters wissen</a>{% else %}Nog geen diensten. <a href="/plaatsen{{ '?soort=gezocht' if kind == 'wanted' }}">Plaats er een</a>{% endif %}</div>
 {% endblock %}

@@ -187,7 +187,7 @@ Change the profile with the Job's `env` (`RAMP`, `HOLD`, and add `WAIT_MIN`/`WAI
 `PREFETCH` as needed). Inside the cluster the Job talks plain HTTP to the Service while the app
 thinks it's `https://test.ruilingen.app`; the locustfile handles the resulting `Secure` session
 cookie. The NetworkPolicy of `ruilingen-test` already lets pods of the same namespace in.
-The app pod has a 256 Mi memory limit and no CPU limit; watch `kubectl top` during the run.
+The app pod has a 512 Mi memory limit and no CPU limit; watch `kubectl top` during the run.
 
 ## 4. Roster drop: everyone posts in the same second
 
@@ -200,8 +200,8 @@ loadtest/k8s/roster-drop.sh 60         # seeds, runs (~2.5 minutes), checks the 
 loadtest/k8s/roster-drop.sh --remove   # afterwards: delete the load users and their shifts
 ```
 
-Watch the live charts at http://localhost:8089, or refresh Geven on test.ruilingen.app (boards
-don't refresh by themselves). Ctrl-C stops the load. The last lines compare: "posted: N shifts"
+Watch the live charts at http://localhost:8089, or keep Geven open on test.ruilingen.app (it
+updates itself within a few seconds). Ctrl-C stops the load. The last lines compare: "posted: N shifts"
 (what the colleagues saw succeed) and "roster drop: N shifts saved" (the database).
 
 ## Results
