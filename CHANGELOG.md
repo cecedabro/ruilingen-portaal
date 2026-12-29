@@ -13,11 +13,6 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## 0.18.0 (2026-12-29)
 
-- **Fix: the app could lock up when very many requests came in at once.** Requests held every
-  database connection while waiting for a thread, and every thread waited for a connection: 30
-  seconds of nothing, errors, and a restarted pod (load test with 120 people). Now no more
-  requests are handled at once than there are connections; the rest wait a moment. A request
-  leaves the queue once its answer is sent, so a slow mail server doesn't hold others up.
 - **Live boards:** Geven and Nemen update themselves while they're open. New shifts appear
   within about 5 seconds, taken ones disappear and reaction counts change, without moving what
   you're looking at. A shift you have open that's gone says so instead of vanishing.
@@ -31,6 +26,15 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 Schema change: none (rolling back needs no database restore). New secret keys: none. Manifest
 changes: **yes**, the memory in `deployment.yaml` (already done in homelab).
+
+## 0.17.4 (2026-12-29)
+
+- **Fix: the app could lock up when very many requests came in at once.** Requests held every
+  database connection while waiting for a thread, and every thread waited for a connection: 30
+  seconds of nothing, errors, and a restarted pod (load test with 120 people). Now no more
+  requests are handled at once than there are connections; the rest wait a moment.
+
+Schema change: none. New secret keys: none. Manifest changes: none.
 
 ## 0.17.3 (2026-12-27)
 
