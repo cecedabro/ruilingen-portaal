@@ -96,6 +96,14 @@ Example: Sanne taps **Overnemen** on Daan's shift.
 A broken rule anywhere in a service raises `UserError("…")` with a Dutch message; the route
 turns it into an error flash and the same redirect.
 
+## Many requests at once
+
+Each pod handles at most 12 requests at a time (`WaitForAConnection` in `main.py`); the rest
+queue without holding anything. That's fewer than the 15 database connections per pod
+(`db.py`), because a request that has a connection still needs a thread to finish: without the
+limit a crowd could take every connection and every thread and wait for itself. `/healthz`
+skips the queue, so Kubernetes doesn't restart a pod that is only busy.
+
 ## Frontend
 
 - **Server-rendered.** Every page is complete HTML. Templates extend `base.html` (header, tab
@@ -111,6 +119,9 @@ turns it into an error flash and the same redirect.
     cards are on it ([id, stamp] pairs) and fetches only the new and changed ones. Everyone
     shares one snapshot per pod per 2 seconds (`services/live.py`), so many open phones cost
     little. A card you have open is left alone, and what you're looking at stays in place;
+  - *live bell*: every open page asks `/live/meldingen` once a second (one query per pod per
+    0.8 s answers for everybody). On a change the bell counts up, a small message shows above the tabs, and Mijn
+    or Meldingen is refreshed in place, unless you're filling in a form there;
   - filters apply on change; Geven/Nemen switches without a request; a dagdeel fills in typical times;
   - copy buttons, "are you sure?" dialogs, the theme button (light → dark → roze, cookie
     `theme`), the pill editor for zalen and werkplekken on Beheer.

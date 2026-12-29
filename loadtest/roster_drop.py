@@ -61,8 +61,11 @@ class RosterDrop(base.Colleague):
     def drop(self):
         """This colleague's whole evening: post everything, then scramble until the run ends."""
         if LIVE:
-            watcher = gevent.spawn(self.watch_the_board)
-            self.environment.events.test_stop.add_listener(lambda **_kw: watcher.kill(block=False))
+            for watch in (self.watch_the_board, self.watch_the_bell):
+                watcher = gevent.spawn(watch)
+                self.environment.events.test_stop.add_listener(
+                    lambda watcher=watcher, **_kw: watcher.kill(block=False)
+                )
         self.page("/plaatsen")
         gevent.sleep(max(0, drop_at - time.time()))
         self.client.close()  # fresh connection, see locustfile.post_a_shift
@@ -92,6 +95,14 @@ class RosterDrop(base.Colleague):
                 url = "/live/aangeboden?kaarten=" + ",".join(new)
                 self.client.get(url, name="live: changed cards")
             known = {i: s for i, s in cards.items() if str(i) in new or i in known}
+
+    def watch_the_bell(self):
+        """Like app.js on every page: any news, once a second."""
+        while True:
+            gevent.sleep(random.uniform(0.9, 1.1))
+            with self.client.get("/live/meldingen", name="live: bell", catch_response=True) as r:
+                if r.status_code != 200 or "/login" in r.url:
+                    r.failure(f"{r.status_code} {r.url}")
 
     def post_mine(self, n: int, name: str):
         global posted

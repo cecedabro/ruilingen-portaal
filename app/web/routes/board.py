@@ -78,6 +78,14 @@ def wanted(request: Request, user=Depends(require_user), db=Depends(get_db)):
     return _board(request, db, user, Kind.WANTED)
 
 
+@router.get("/live/meldingen")
+def live_bell(user=Depends(require_user), db=Depends(get_db)):
+    """For app.js, once a second on every open page: your bell."""
+    bells = live.bells(db, get_settings().today())
+    bell = bells.by_user.get(user.id, live.Bell())
+    return {"at": bells.at, "stamp": bell.stamp, "unread": bell.unread, "newest": bell.newest}
+
+
 @router.get("/live/{tab}")
 def live_board(request: Request, tab: str, user=Depends(require_user), db=Depends(get_db)):
     """For app.js on an open board with the same filters: which cards are on it now, in order,

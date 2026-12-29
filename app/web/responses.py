@@ -1,6 +1,7 @@
 """Rendering pages and the POST → redirect → GET pattern."""
 
 import hashlib
+import time
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -62,6 +63,7 @@ templates.env.globals.update(
     fmt_date_long=fmt_date_long,
     stamp=_stamp,
     today_iso=_today_iso,
+    now_ms=lambda: int(time.time() * 1000),
     DAYS=DAYS,
     MONTHS=MONTHS,
     static_v=static_version(),

@@ -9,5 +9,7 @@ python -m app.cli wait-for-db 60
 alembic upgrade head
 # One worker per pod; production runs two pods.
 # --proxy-headers: trust X-Forwarded-Proto/For from cloudflared (only reachable in-cluster).
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 \
+# --timeout-keep-alive: longer than cloudflared keeps an idle connection (90 s). The default 5 s
+# is just as long as the pause between two live checks, so some hit a connection being closed.
+exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1 --timeout-keep-alive 100 \
   --proxy-headers --forwarded-allow-ips='*' --no-server-header "$@"

@@ -14,6 +14,7 @@ from tests.helpers import offer
 @pytest.fixture
 def always_fresh(monkeypatch):
     monkeypatch.setattr(live, "KEEP_SECONDS", 0)
+    monkeypatch.setattr(live, "BELL_SECONDS", 0)
 
 
 @pytest.fixture
@@ -94,8 +95,31 @@ def test_a_page_is_newer_than_an_older_snapshot(two):
 def test_live_needs_a_login_and_never_touches_the_cookie(two):
     """A background request that sets the session cookie could undo a logout or lose a message."""
     noor, _ = two
-    for path in ("/live/aangeboden", "/live/aangeboden?kaarten=1"):
+    for path in ("/live/meldingen", "/live/aangeboden", "/live/aangeboden?kaarten=1"):
         assert "set-cookie" not in noor.get(path).headers
     assert noor.get("/live/mijn").status_code == 404
     r = TestClient(app).get("/live/aangeboden", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/login")
+
+
+def test_the_bell_hears_a_reaction_and_its_withdrawal(always_fresh, two):
+    noor, sam = two
+
+    def bell(client):
+        return client.get("/live/meldingen").json()
+
+    offer(noor, 3, "HG")
+    quiet = bell(noor)
+    assert (quiet["unread"], quiet["newest"]) == (0, None)
+
+    sam.post("/listings/1/react", data={"next": "/aangeboden"})
+    news = bell(noor)
+    assert news["unread"] == 1 and news["stamp"] != quiet["stamp"]
+    assert "Sam Visser" in news["newest"][1] and news["newest"][2] == "/mijn#l1"
+    assert bell(sam)["unread"] == 0  # nobody else's business
+
+    noor.get("/meldingen")  # read: the count goes, but nothing changed on Mijn
+    assert bell(noor)["unread"] == 0 and bell(noor)["stamp"] == news["stamp"]
+
+    sam.post("/reactions/1/withdraw", data={"next": "/aangeboden"})
+    assert bell(noor)["stamp"] != news["stamp"]
