@@ -25,6 +25,7 @@ from datetime import date, timedelta
 
 import gevent
 import locustfile as base  # as a module, so Locust doesn't also start its Colleague
+import requests
 from locust import events
 
 DROP_AFTER = int(os.environ.get("DROP_AFTER", "45"))
@@ -32,6 +33,19 @@ SHIFTS_EACH = int(os.environ.get("SHIFTS_EACH", "5"))
 
 drop_at = 0.0
 posted = 0
+
+
+@events.init.add_listener
+def _wait_for_the_app(environment, **_kw):
+    """A new pod can't reach the app until the NetworkPolicy knows it, a few seconds later."""
+    for _ in range(60):
+        try:
+            if requests.get(f"{environment.host}/healthz", timeout=2).ok:
+                return
+        except requests.RequestException as e:
+            print(f"waiting for the app: {type(e).__name__}", flush=True)
+        time.sleep(1)
+    raise SystemExit(f"{environment.host} can't be reached")
 
 
 @events.test_start.add_listener
