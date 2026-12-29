@@ -83,8 +83,26 @@ class WaitForAConnection:
             return await self.app(scope, receive, send)
         loop = asyncio.get_running_loop()
         queue = self.queues.setdefault(loop, asyncio.Semaphore(self.limit))
-        async with queue:
-            await self.app(scope, receive, send)
+        await queue.acquire()
+        has_place = True
+
+        def leave():
+            nonlocal has_place
+            if has_place:
+                has_place = False
+                queue.release()
+
+        async def send_then_leave(message):
+            await send(message)
+            # The answer is out. Mail that goes out after it (BackgroundTasks) must not keep a
+            # place, or a slow mail server would hold up everybody.
+            if message["type"] == "http.response.body" and not message.get("more_body"):
+                leave()
+
+        try:
+            await self.app(scope, receive, send_then_leave)
+        finally:
+            leave()
 
 
 @app.middleware("http")
