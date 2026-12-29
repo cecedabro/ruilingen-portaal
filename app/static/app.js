@@ -466,6 +466,7 @@ function liveApply(list, state, html) {
 // Once a second: is there something new for you? Then the bell counts up, a message slides in,
 // and Mijn or Meldingen, if that's what you're looking at, is brought up to date.
 var BELL_MS = 1000;
+var TOAST_MS = 6000; // the bar in .toast::after runs just as long
 var bellStamp = null, bellNewest = 0, pageStale = false, bellTimer;
 
 function bellSoon(ms) {
@@ -508,13 +509,19 @@ function clearToast() {
 
 function toast(text, link) {
   clearToast();
-  var a = document.createElement("a");
-  a.className = "toast";
+  var box = document.createElement("div"), a = document.createElement("a"), x = document.createElement("button");
+  box.className = "toast";
+  box.setAttribute("role", "status");
   a.href = link;
-  a.setAttribute("role", "status");
   a.textContent = text;
-  document.body.appendChild(a);
-  setTimeout(function () { a.remove(); }, 8000);
+  x.type = "button";
+  x.className = "notif-x";
+  x.textContent = "×";
+  x.setAttribute("aria-label", "Sluiten");
+  x.addEventListener("click", function () { box.remove(); });
+  box.append(a, x);
+  document.body.appendChild(box);
+  setTimeout(function () { box.remove(); }, TOAST_MS);
 }
 
 // Mijn and Meldingen: replace the content, but not under a finger or while a form is being

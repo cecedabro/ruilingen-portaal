@@ -297,13 +297,19 @@ input[type=radio]{accent-color:var(--accent)}
 .flash{margin-top:12px;padding:10px 14px;border-radius:var(--r);font-weight:600;font-size:14px;overflow-wrap:anywhere}
 .flash.ok{background:var(--ok-bg);color:var(--ok)}
 .flash.error{background:var(--bad-bg);color:var(--bad)}
-/* live bell (app.js): a new notification slides in; tap to go there */
-.toast{position:fixed;z-index:7;left:16px;right:16px;top:calc(64px + env(safe-area-inset-top,0px));max-width:480px;margin:0 auto;
-  padding:12px 14px;border-radius:var(--r);background:var(--nav);color:var(--nav-ink);font-size:14px;font-weight:600;
-  text-decoration:none;box-shadow:var(--shadow);animation:slide-in .25s ease-out}
-@keyframes slide-in{from{transform:translateY(-16px);opacity:0}}
-@media (prefers-reduced-motion:reduce){ .toast{animation:none} }
-.sg .toast{position:static}
+/* live bell (app.js): a new notification, just above the tabs so it never covers the filter.
+   Tap to go there, × to close; the thin line shows how long it stays. */
+.toast{position:fixed;z-index:5;left:12px;right:12px;bottom:calc(var(--tabbar) + 10px + env(safe-area-inset-bottom,0px));
+  max-width:400px;margin:0 auto;overflow:hidden;background:var(--surface);border:1px solid var(--line);
+  border-radius:var(--r);box-shadow:var(--shadow);animation:rise .2s ease-out}
+.toast a{display:block;padding:10px 48px 10px 14px;color:inherit;text-decoration:none;font-size:14px}
+.toast::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);opacity:.5;
+  transform-origin:left;animation:run-out 6s linear forwards}
+@keyframes rise{from{transform:translateY(8px);opacity:0}}
+@keyframes run-out{to{transform:scaleX(0)}}
+@media (min-width:768px){ .toast{bottom:16px} } /* the tabs are at the top there */
+@media (prefers-reduced-motion:reduce){ .toast{animation:none} .toast::after{display:none} }
+.sg .toast{position:relative}
 .notif{display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;
   color:inherit;text-decoration:none;font-size:14px}
 .notif.unread{box-shadow:inset 3px 0 0 var(--accent)}
