@@ -44,12 +44,15 @@ spec:
           image: locustio/locust:2.48.0 # same version as loadtest/requirements.txt
           args:
             - -f
-            - /load/locustfile.py
+            - $(SCENARIO)
             - --host
             - http://ruilingen-test.ruilingen-test.svc.cluster.local
-            - --headless
             - --only-summary
           env:
+            - name: SCENARIO
+              value: /load/locustfile.py # or roster_drop.py: see roster-drop.sh
+            - name: LOCUST_HEADLESS
+              value: "true"
             - name: USERS_FILE
               value: /users/users.json
             # The profile (see locustfile.py): 50 users, 10 s ramp, 3 min hold, 1-4 s think time.

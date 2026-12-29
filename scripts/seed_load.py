@@ -116,7 +116,14 @@ def check(db) -> list[str]:
         .group_by(Reaction.status)
     ).all()
     print("listings:", dict(counts), "reactions:", dict(reactions), file=sys.stderr)
+    # loadtest/roster_drop.py gives every shift it posts its own note.
+    drop = Listing.id.in_(mine), Listing.note.startswith("Roosterdrop ")
+    dropped = db.scalar(select(func.count(Listing.id)).where(*drop))
+    different = db.scalar(select(func.count(func.distinct(Listing.note))).where(*drop))
+    print(f"roster drop: {dropped} shifts saved", file=sys.stderr)
     problems = []
+    if dropped != different:
+        problems.append(f"{dropped - different} roster drop shifts saved more than once")
     if stuck:
         problems.append(f"{stuck} reactions still pending on a shift that is no longer open")
     if twice:

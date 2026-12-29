@@ -53,3 +53,18 @@ def test_seeds_users_whose_tokens_log_in_and_reseeding_starts_over(tmp_path, cap
     with SessionLocal() as s:
         assert list(s.scalars(select(User.id))) == [real.id]
         assert s.scalar(select(func.count(Listing.id))) == 0
+
+
+def test_check_notices_a_roster_drop_shift_that_was_saved_twice(tmp_path, capsys):
+    args = ["--this-is-a-test-database", "--users", "2", "--rush", "1"]
+    seed_load.main([*args, "--out", str(tmp_path / "users.json")])
+    with SessionLocal() as s:
+        first, second = s.scalars(select(Listing).limit(2))
+        first.note = "Roosterdrop Load 01 #1"
+        second.note = "Roosterdrop Load 01 #2"
+        s.commit()
+        assert seed_load.check(s) == []
+        assert "roster drop: 2 shifts saved" in capsys.readouterr().err
+        second.note = first.note
+        s.commit()
+        assert seed_load.check(s) == ["1 roster drop shifts saved more than once"]
