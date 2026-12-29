@@ -96,6 +96,14 @@ Example: Sanne taps **Overnemen** on Daan's shift.
 A broken rule anywhere in a service raises `UserError("…")` with a Dutch message; the route
 turns it into an error flash and the same redirect.
 
+## Many requests at once
+
+Each pod handles at most 12 requests at a time (`WaitForAConnection` in `main.py`); the rest
+queue without holding anything. That's fewer than the 15 database connections per pod
+(`db.py`), because a request that has a connection still needs a thread to finish: without the
+limit a crowd could take every connection and every thread and wait for itself. `/healthz`
+skips the queue, so Kubernetes doesn't restart a pod that is only busy.
+
 ## Frontend
 
 - **Server-rendered.** Every page is complete HTML. Templates extend `base.html` (header, tab

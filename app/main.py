@@ -7,6 +7,7 @@ a route in app/web/routes → services in app/services → Postgres. See docs/ar
 import asyncio
 import contextlib
 import logging
+import weakref
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -16,7 +17,7 @@ from starlette.middleware.gzip import GZipMiddleware
 from starlette.middleware.sessions import SessionMiddleware
 
 from app.config import get_settings
-from app.db import SessionLocal
+from app.db import MAX_CONNECTIONS, SessionLocal
 from app.services.housekeeping import cleanup
 from app.web.responses import APP_DIR, redirect, render
 from app.web.routes import ROUTERS
@@ -60,6 +61,32 @@ for router in ROUTERS:
     app.include_router(router)
 
 
+class WaitForAConnection:
+    """Handle at most as many requests at once as there are database connections to spare; the
+    rest wait their turn here, holding nothing.
+
+    A request takes a connection in one thread and then needs a thread again for its page. With
+    more requests than connections, all connections were held by requests waiting for a thread
+    while all threads waited for a connection: the app stood still until the 30 s pool timeout.
+    /healthz skips the queue, so a busy pod isn't mistaken for a dead one; static files need no
+    database."""
+
+    SKIP = ("/healthz", "/static/")
+
+    def __init__(self, app, limit: int):
+        self.app = app
+        self.limit = limit
+        self.queues = weakref.WeakKeyDictionary()  # per event loop: one in the app, more in tests
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["path"].startswith(self.SKIP):
+            return await self.app(scope, receive, send)
+        loop = asyncio.get_running_loop()
+        queue = self.queues.setdefault(loop, asyncio.Semaphore(self.limit))
+        async with queue:
+            await self.app(scope, receive, send)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """Refuse cross-site POSTs, and add security and caching headers to every response."""
@@ -89,6 +116,7 @@ app.add_middleware(
     https_only=settings.secure_cookies,
 )
 app.add_middleware(GZipMiddleware, minimum_size=600)
+app.add_middleware(WaitForAConnection, limit=MAX_CONNECTIONS - 3)  # 3 for /healthz
 
 
 @app.exception_handler(LoginRequired)
