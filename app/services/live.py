@@ -11,20 +11,25 @@ keep that cheap with everyone looking at once:
 A snapshot is always a little old, and the other pod's may be older still. `at` (when the query
 started) lets the phone ignore one from before what it already shows; otherwise a shift you just
 posted would vanish for a moment.
+
+The bell works the same way but faster: every phone asks once a second, and one query per pod per
+BELL_SECONDS answers for everyone.
 """
 
 import threading
 import time
 import zlib
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.models import Kind, Listing
+from app.models import Kind, Listing, Notification
 from app.services import board
 
 KEEP_SECONDS = 2.0
+BELL_SECONDS = 0.8
 
 
 @dataclass(frozen=True)
@@ -64,8 +69,72 @@ def recent(db: Session, kind: Kind, now: datetime, *, by_start_time: bool = Fals
         _refreshing.release()
 
 
+@dataclass(frozen=True)
+class Bell:
+    """One user's notifications. `stamp` changes when one arrives or is taken back (somebody
+    withdrew a reaction), so whenever their "Mijn" may look different."""
+
+    stamp: str = ""
+    unread: int = 0
+    newest: tuple[int, str, str] | None = None  # latest unread one: id, text, link
+
+
+@dataclass(frozen=True)
+class Bells:
+    at: int
+    by_user: dict[int, Bell]
+
+
+_bells: Bells | None = None
+_refreshing_bells = threading.Lock()
+
+
+def bells(db: Session, today: date) -> Bells:
+    """Everybody's bell, at most BELL_SECONDS old."""
+    global _bells
+    old = _bells
+    if old and time.time() * 1000 - old.at < BELL_SECONDS * 1000:
+        return old
+    if not _refreshing_bells.acquire(blocking=old is None):
+        return old
+    try:
+        if _bells is old:
+            _bells = _take_bells(db, today)
+        return _bells
+    finally:
+        _refreshing_bells.release()
+
+
+def _take_bells(db: Session, today: date) -> Bells:
+    at = int(time.time() * 1000)
+    n = Notification
+    # The same rule as the bell on a page (board.nav_counts).
+    unread = n.read_at.is_(None) & or_(n.about_date.is_(None), n.about_date >= today)
+    newest = {
+        row.user_id: (row.id, row.text, row.link)
+        for row in db.execute(
+            select(n.user_id, n.id, n.text, n.link)
+            .where(unread)
+            .distinct(n.user_id)
+            .order_by(n.user_id, n.id.desc())
+        )
+    }
+    totals = select(n.user_id, func.count(), func.max(n.id), func.count().filter(unread)).group_by(
+        n.user_id
+    )
+    return Bells(
+        at,
+        {
+            user_id: Bell(f"{count}.{last}", fresh, newest.get(user_id))
+            for user_id, count, last, fresh in db.execute(totals)
+        },
+    )
+
+
 def forget() -> None:
     """Drop the snapshots (tests)."""
+    global _bells
+    _bells = None
     _latest.clear()
 
 

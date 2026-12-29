@@ -111,6 +111,9 @@ turns it into an error flash and the same redirect.
     cards are on it ([id, stamp] pairs) and fetches only the new and changed ones. Everyone
     shares one snapshot per pod per 2 seconds (`services/live.py`), so many open phones cost
     little. A card you have open is left alone, and what you're looking at stays in place;
+  - *live bell*: every open page asks `/live/meldingen` once a second (one query per pod per
+    0.8 s answers for everybody). On a change the bell counts up, a message slides in, and Mijn
+    or Meldingen is refreshed in place, unless you're filling in a form there;
   - filters apply on change; Geven/Nemen switches without a request; a dagdeel fills in typical times;
   - copy buttons, "are you sure?" dialogs, the theme button (light → dark → roze, cookie
     `theme`), the pill editor for zalen and werkplekken on Beheer.

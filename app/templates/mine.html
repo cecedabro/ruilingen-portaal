@@ -2,6 +2,7 @@
 {% import "_macros.html" as m %}
 {% block title %}Mijn · {{ settings.app_name }}{% endblock %}
 {% block content %}
+<div data-live-page>
 {% if undo %}
 <div class="flash ok">
   <form class="inline" method="post" action="/listings/{{ undo.id }}/undo-remove">
@@ -102,4 +103,5 @@
 {% endfor %}
 </div>
 {% endif %}
+</div>
 {% endblock %}

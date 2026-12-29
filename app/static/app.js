@@ -402,19 +402,28 @@ function liveCheck() {
     .then(function () { liveBusy = false; liveSoon(); });
 }
 
+// The card you're looking at stays put: whatever is added above it is scrolled away. Call this
+// before changing the page, and what it returns afterwards.
+function anchorTo(cards) {
+  var anchor = window.scrollY > 0 || cards.some(function (c) { return c.open; })
+    ? cards.find(function (c) { return c.open && c.getBoundingClientRect().bottom > 0; }) ||
+      cards.find(function (c) { return c.getBoundingClientRect().bottom > 60; })
+    : null;
+  var top = anchor && anchor.getBoundingClientRect().top;
+  return function () {
+    var still = anchor && anchor.id && document.getElementById(anchor.id);
+    if (still) window.scrollBy({ top: still.getBoundingClientRect().top - top, behavior: "instant" });
+  };
+}
+
 function liveApply(list, state, html) {
   var fresh = new Map(), box = document.createElement("div");
   box.innerHTML = html;
   init(box);
   Array.from(box.children).forEach(function (card) { fresh.set(card.id, card); });
 
-  // The first card on screen stays put: whatever is added above it is scrolled away.
   var cards = Array.from(list.children);
-  var anchor = window.scrollY > 0 || list.querySelector("details[open]")
-    ? cards.find(function (c) { return c.open && c.getBoundingClientRect().bottom > 0; }) ||
-      cards.find(function (c) { return c.getBoundingClientRect().bottom > 60; })
-    : null;
-  var top = anchor && anchor.getBoundingClientRect().top;
+  var stayPut = anchorTo(cards);
   var focused = document.activeElement;
 
   var on = new Set(state.cards.map(function (c) { return "l" + c[0]; }));
@@ -442,10 +451,7 @@ function liveApply(list, state, html) {
     previous = now;
   });
 
-  if (anchor) {
-    var still = document.getElementById(anchor.id);
-    if (still) window.scrollBy({ top: still.getBoundingClientRect().top - top, behavior: "instant" });
-  }
+  stayPut();
   list.dataset.liveAt = state.at;
   var empty = document.querySelector("[data-live-empty]");
   if (empty) empty.hidden = state.cards.length > 0;
@@ -456,9 +462,92 @@ function liveApply(list, state, html) {
   if (badge) { badge.textContent = state.total; badge.hidden = !state.total; }
 }
 
-document.addEventListener("visibilitychange", function () { if (!document.hidden) liveSoon(0); });
+// ------------------------------------------------------------ live bell
+// Once a second: is there something new for you? Then the bell counts up, a message slides in,
+// and Mijn or Meldingen, if that's what you're looking at, is brought up to date.
+var BELL_MS = 1000;
+var bellStamp = null, bellNewest = 0, pageStale = false, bellTimer;
+
+function bellSoon(ms) {
+  clearTimeout(bellTimer);
+  bellTimer = setTimeout(bellCheck, ms);
+}
+
+function bellCheck() {
+  var bell = document.querySelector(".bell[data-live-at]");
+  if (!bell || document.hidden) return bellSoon(BELL_MS);
+  liveGet("/live/meldingen").then(function (r) { return r.json(); }).then(function (now) {
+    bell = document.querySelector(".bell[data-live-at]");
+    if (bell && now.at > +bell.dataset.liveAt) bellApply(bell, now);
+    if (pageStale) return refreshPage();
+  }).then(function () { bellSoon(BELL_MS); }, function () { bellSoon(10 * BELL_MS); });
+}
+
+function bellApply(bell, now) {
+  var dot = bell.querySelector(".dot"), shown = dot ? +dot.textContent : 0;
+  // The first answer after a page load: something may have come in since the page was made.
+  var changed = bellStamp === null ? now.unread !== shown : now.stamp !== bellStamp;
+  var id = now.newest ? now.newest[0] : 0;
+  if (changed) {
+    cache.clear(); // the other tabs were fetched before this
+    pageStale = true;
+    if (id > bellNewest && now.unread > shown) toast(now.newest[1], now.newest[2]);
+    else if (id < bellNewest) clearToast(); // it was taken back
+  }
+  bellStamp = now.stamp;
+  bellNewest = Math.max(bellNewest, id);
+  if (now.unread === shown) return;
+  if (!dot) { dot = document.createElement("span"); dot.className = "dot"; bell.appendChild(dot); }
+  if (now.unread) dot.textContent = now.unread; else dot.remove();
+  bell.setAttribute("aria-label", "Meldingen" + (now.unread ? ", " + now.unread + " nieuw" : ""));
+}
+
+function clearToast() {
+  document.querySelectorAll(".toast").forEach(function (t) { t.remove(); });
+}
+
+function toast(text, link) {
+  clearToast();
+  var a = document.createElement("a");
+  a.className = "toast";
+  a.href = link;
+  a.setAttribute("role", "status");
+  a.textContent = text;
+  document.body.appendChild(a);
+  setTimeout(function () { a.remove(); }, 8000);
+}
+
+// Mijn and Meldingen: replace the content, but not under a finger or while a form is being
+// filled in (then it's tried again a second later).
+function refreshPage() {
+  var page = document.querySelector("[data-live-page]");
+  if (!page) { pageStale = false; return; }
+  function busy() {
+    return touching || page.querySelector("details.offer[open]") ||
+      (page.contains(document.activeElement) && document.activeElement.matches("input, select, textarea"));
+  }
+  if (busy()) return;
+  return liveGet(location.pathname + location.search).then(function (r) { return r.text(); }).then(function (html) {
+    var fresh = new DOMParser().parseFromString(html, "text/html").querySelector("[data-live-page]");
+    if (!fresh || !page.isConnected || busy()) return;
+    page.querySelectorAll("details[id][open]").forEach(function (d) {
+      var same = fresh.querySelector("#" + d.id);
+      if (same) same.open = true;
+    });
+    init(fresh);
+    var stayPut = anchorTo(Array.from(page.querySelectorAll("details.shift")));
+    page.replaceWith(fresh);
+    stayPut();
+    pageStale = false;
+  });
+}
+
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) { liveSoon(0); bellSoon(0); }
+});
 
 init(document);
 liveSoon();
+bellSoon(BELL_MS);
 if (window.requestIdleCallback) requestIdleCallback(prefetchTabs, { timeout: 1500 });
 else setTimeout(prefetchTabs, 300);

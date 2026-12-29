@@ -14,6 +14,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **Live boards:** Geven and Nemen update themselves while they're open. New shifts appear
   within about 5 seconds, taken ones disappear and reaction counts change, without moving what
   you're looking at. A shift you have open that's gone says so instead of vanishing.
+- **Live notifications:** the bell checks every second. A new notification slides in at the top,
+  and Mijn and Meldingen update themselves while you're looking at them.
 - Load test for the evening a roster comes out (`loadtest/roster_drop.py`).
 - The app's memory goes from 256Mi to 512Mi (limit) and 96Mi to 192Mi (request): 60 people at
   once took about 235Mi.
