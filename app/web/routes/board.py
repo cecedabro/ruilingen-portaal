@@ -1,29 +1,26 @@
 """The pages you browse: the two boards, "Mijn" and notifications."""
 
 from dataclasses import replace
+from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import HTMLResponse
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
 from app.models import Kind, Notification, User, utcnow
-from app.services import appdata, board, housekeeping, listings, planning
+from app.services import appdata, board, housekeeping, listings, live, planning
 from app.services.listings import Deal
-from app.web.responses import flash, redirect, render
+from app.web.responses import flash, redirect, render, templates
 from app.web.session import require_user
 
 router = APIRouter()
 
 
-def _board(request: Request, db: Session, user: User, kind: Kind):
-    settings = get_settings()
-    now = settings.now()
-    today = now.date()
-    q = request.query_params
-    flt = board.BoardFilter.parse(
+def _filter(q) -> board.BoardFilter:
+    return board.BoardFilter.parse(
         q.get("soort", ""),
         q.get("dagdeel", ""),
         q.get("zaal", ""),
@@ -31,9 +28,27 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         q.getlist("dag"),
         q.get("vanaf", ""),
     )
-    by_start_time = q.get("volgorde") == "tijd"
-    everything = board.open_listings(db, kind, now, by_start_time=by_start_time)
-    ranks = board.posting_ranks(everything)
+
+
+def _card_context(db: Session, user: User, snapshot: live.Snapshot, here: str):
+    """What the cards need besides the listings (templates/_cards.html)."""
+    return dict(
+        ranks=snapshot.ranks,
+        stamps=snapshot.stamps,
+        halls=appdata.get_list(db, "halls"),
+        workplaces=appdata.get_list(db, "workplaces"),
+        my_offers=board.my_open_offers(db, user, get_settings().now()),
+        here=here,
+    )
+
+
+def _board(request: Request, db: Session, user: User, kind: Kind):
+    settings = get_settings()
+    now = settings.now()
+    flt = _filter(request.query_params)
+    by_start_time = request.query_params.get("volgorde") == "tijd"
+    snapshot = live.take(db, kind, now, by_start_time=by_start_time)
+    here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     return render(
         request,
         "board.html",
@@ -41,16 +56,15 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         user=user,
         tab=kind.value,
         kind=kind,
-        items=flt.apply(everything),
-        total=len(everything),
-        ranks=ranks,
+        items=flt.apply(snapshot.listings),
+        total=len(snapshot.listings),
+        live_at=snapshot.at,
         flt=flt,
         by_start_time=by_start_time,
-        weeks=board.day_choices(today, everything, flt.dagen, settings.roster_release_weekday),
-        halls=appdata.get_list(db, "halls"),
-        workplaces=appdata.get_list(db, "workplaces"),
-        my_offers=board.my_open_offers(db, user, now),
-        here=request.url.path + (f"?{request.url.query}" if request.url.query else ""),
+        weeks=board.day_choices(
+            now.date(), snapshot.listings, flt.dagen, settings.roster_release_weekday
+        ),
+        **_card_context(db, user, snapshot, here),
     )
 
 
@@ -62,6 +76,33 @@ def offers(request: Request, user=Depends(require_user), db=Depends(get_db)):
 @router.get("/gezocht", response_class=HTMLResponse)
 def wanted(request: Request, user=Depends(require_user), db=Depends(get_db)):
     return _board(request, db, user, Kind.WANTED)
+
+
+@router.get("/live/{tab}")
+def live_board(request: Request, tab: str, user=Depends(require_user), db=Depends(get_db)):
+    """For app.js on an open board with the same filters: which cards are on it now, in order,
+    as [id, stamp]. With ?kaarten=1,2,3 the HTML of those cards instead."""
+    kind = {"aangeboden": Kind.OFFER, "gezocht": Kind.WANTED}.get(tab)
+    if kind is None:
+        raise HTTPException(404)
+    q = request.query_params
+    by_start_time = q.get("volgorde") == "tijd"
+    snapshot = live.recent(db, kind, get_settings().now(), by_start_time=by_start_time)
+    items = _filter(q).apply(snapshot.listings)
+    if "kaarten" not in q:
+        cards = [[lst.id, snapshot.stamps[lst.id]] for lst in items]
+        return JSONResponse({"at": snapshot.at, "total": len(snapshot.listings), "cards": cards})
+    wanted = set(q["kaarten"].split(","))
+    query = urlencode([(k, v) for k, v in q.multi_items() if k != "kaarten"])
+    return templates.TemplateResponse(
+        request,
+        "_cards.html",
+        dict(
+            user=user,
+            items=[lst for lst in items if str(lst.id) in wanted],
+            **_card_context(db, user, snapshot, f"/{tab}" + (f"?{query}" if query else "")),
+        ),
+    )
 
 
 @router.get("/mijn", response_class=HTMLResponse)

@@ -106,6 +106,13 @@ header.top .wrap{padding-bottom:0}
   scroll-margin-top:120px}
 .shift[open]{border-color:var(--accent-line)}
 .shift:target{border-color:var(--accent)}
+/* live boards (app.js): just appeared, or taken while you had it open */
+.shift.is-new{animation:arrive 2.5s ease-out}
+@keyframes arrive{from{background:var(--accent-soft);border-color:var(--accent)}}
+@media (prefers-reduced-motion:reduce){ .shift.is-new{animation:none} }
+.shift.is-gone{opacity:.55}
+.shift.is-gone .act{display:none}
+.shift.is-gone .more::after{content:"Deze dienst is niet meer beschikbaar.";font-weight:600}
 .shift.is-mine{box-shadow:inset 3px 0 0 var(--accent),var(--shadow)}
 .shift.deal{border-color:var(--ok)}
 .shift>summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;gap:4px;-webkit-tap-highlight-color:transparent}

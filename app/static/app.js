@@ -4,7 +4,7 @@ document.documentElement.classList.add("js");
 
 // ------------------------------------------------------------ per-page wiring (re-run after a swap)
 function init(root) {
-  openTarget();
+  if (root === document) openTarget();
   root.querySelectorAll("[data-copy]").forEach(function (btn) {
     if (!navigator.clipboard) return;
     btn.hidden = false;
@@ -305,6 +305,7 @@ function swap(html, url, push) {
     if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
     init(document);
     slideTabMarker(from);
+    liveSoon(300); // this page may come from the cache
   };
   // No view transition here: the swap itself takes a few ms, an animation would only add delay.
   apply();
@@ -356,6 +357,108 @@ function prefetchTabs() {
   });
 }
 
+// ------------------------------------------------------------ live boards
+// While Geven or Nemen is on screen, ask every few seconds which cards are on it and fetch only
+// the new and changed ones (services/live.py). A card you have open is left alone, and what you
+// are looking at stays where it is on the screen.
+var LIVE_MS = 5000;
+var touching = false, liveBusy = false, liveTimer;
+["pointerdown", "pointerup", "pointercancel"].forEach(function (type) {
+  document.addEventListener(type, function () { touching = type === "pointerdown"; }, { passive: true });
+});
+
+function liveSoon(ms) {
+  clearTimeout(liveTimer);
+  // Spread out, so sixty phones don't all ask in the same instant.
+  liveTimer = setTimeout(liveCheck, ms === undefined ? LIVE_MS * (0.8 + Math.random() * 0.4) : ms);
+}
+
+function liveGet(url) {
+  return fetch(url, { credentials: "same-origin", redirect: "error" }).then(function (r) {
+    if (!r.ok) throw new Error("live " + r.status);
+    return r;
+  });
+}
+
+function liveCheck() {
+  var list = document.querySelector("[data-live]");
+  if (!list || document.hidden || liveBusy) return liveSoon();
+  liveBusy = true;
+  var url = list.dataset.live + location.search, state;
+  liveGet(url).then(function (r) { return r.json(); }).then(function (s) {
+    state = s;
+    if (state.at <= +list.dataset.liveAt) return null; // older than what's on screen
+    var ids = state.cards.filter(function (c) {
+      var card = document.getElementById("l" + c[0]);
+      return !card || (card.dataset.stamp !== c[1] && !card.open);
+    }).map(function (c) { return c[0]; }).slice(0, 200); // the rest follows next time
+    if (!ids.length) return "";
+    return liveGet(url + (location.search ? "&" : "?") + "kaarten=" + ids.join(","))
+      .then(function (r) { return r.text(); });
+  }).then(function (html) {
+    // Not while a finger is down, or after moving to another page in the meantime.
+    if (html !== null && !touching && list.isConnected) liveApply(list, state, html);
+  }).catch(function () { /* offline, a deploy, logged out: try again later */ })
+    .then(function () { liveBusy = false; liveSoon(); });
+}
+
+function liveApply(list, state, html) {
+  var fresh = new Map(), box = document.createElement("div");
+  box.innerHTML = html;
+  init(box);
+  Array.from(box.children).forEach(function (card) { fresh.set(card.id, card); });
+
+  // The first card on screen stays put: whatever is added above it is scrolled away.
+  var cards = Array.from(list.children);
+  var anchor = window.scrollY > 0 || list.querySelector("details[open]")
+    ? cards.find(function (c) { return c.open && c.getBoundingClientRect().bottom > 0; }) ||
+      cards.find(function (c) { return c.getBoundingClientRect().bottom > 60; })
+    : null;
+  var top = anchor && anchor.getBoundingClientRect().top;
+  var focused = document.activeElement;
+
+  var on = new Set(state.cards.map(function (c) { return "l" + c[0]; }));
+  cards.forEach(function (card) {
+    if (on.has(card.id)) return;
+    if (card.open) card.classList.add("is-gone"); // you're reading it: grey it out, don't pull it away
+    else card.remove();
+  });
+  var previous = null;
+  state.cards.forEach(function (c) {
+    var id = "l" + c[0], now = document.getElementById(id), next = fresh.get(id);
+    if (now && next && !now.open) {
+      now.replaceWith(next);
+      if (now.contains(focused)) next.querySelector("summary").focus({ preventScroll: true });
+      now = next;
+    } else if (!now && next) {
+      next.classList.add("is-new");
+      now = next;
+    }
+    if (!now) return;
+    now.classList.remove("is-gone");
+    var place = previous ? previous.nextElementSibling : list.firstElementChild;
+    while (place && place !== now && place.classList.contains("is-gone")) place = place.nextElementSibling;
+    if (place !== now) list.insertBefore(now, place);
+    previous = now;
+  });
+
+  if (anchor) {
+    var still = document.getElementById(anchor.id);
+    if (still) window.scrollBy({ top: still.getBoundingClientRect().top - top, behavior: "instant" });
+  }
+  list.dataset.liveAt = state.at;
+  var empty = document.querySelector("[data-live-empty]");
+  if (empty) empty.hidden = state.cards.length > 0;
+  var count = document.querySelector("[data-live-count]");
+  if (count) count.textContent = state.cards.length + " van " + state.total;
+  var tab = currentTab(), badge = tab && tab.querySelector("b");
+  if (tab && !badge && state.total) badge = tab.appendChild(document.createElement("b"));
+  if (badge) { badge.textContent = state.total; badge.hidden = !state.total; }
+}
+
+document.addEventListener("visibilitychange", function () { if (!document.hidden) liveSoon(0); });
+
 init(document);
+liveSoon();
 if (window.requestIdleCallback) requestIdleCallback(prefetchTabs, { timeout: 1500 });
 else setTimeout(prefetchTabs, 300);

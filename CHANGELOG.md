@@ -11,6 +11,16 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
+- **Live boards:** Geven and Nemen update themselves while they're open. New shifts appear
+  within about 5 seconds, taken ones disappear and reaction counts change, without moving what
+  you're looking at. A shift you have open that's gone says so instead of vanishing.
+- Load test for the evening a roster comes out (`loadtest/roster_drop.py`).
+- The app's memory goes from 256Mi to 512Mi (limit) and 96Mi to 192Mi (request): 60 people at
+  once took about 235Mi.
+
+Schema change: none. New secret keys: none. Manifest changes: **yes**, the memory in
+`deployment.yaml` (already done in homelab).
+
 ## 0.17.3 (2026-12-27)
 
 - **Beheer → Leden** shows per member "e-mail ingesteld" or "geen e-mail", never the address:

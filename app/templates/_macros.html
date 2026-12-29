@@ -86,14 +86,14 @@
 
 {#- One listing. `rank` = posting order (#1 posted first); `extra` is appended inside the
     opened card (the owner's list of reactions on "Mijn"). -#}
-{% macro shift(l, user, next="", extra="", rank=none, halls=[], workplaces=[], my_offers=[], open=false) -%}
+{% macro shift(l, user, next="", extra="", rank=none, stamp="", halls=[], workplaces=[], my_offers=[], open=false) -%}
 {% set mine = l.user_id == user.id %}
 {% set pending = l.pending_reactions %}
 {% set mine_r = pending | selectattr("user_id", "equalto", user.id) | first %}
 {% set n = pending | length %}
 {% set noun = "reactie" %}
 {% set nouns = "reacties" %}
-<details class="shift{{ ' is-mine' if mine }}" id="l{{ l.id }}" {% if open %}open{% endif %}>
+<details class="shift{{ ' is-mine' if mine }}" id="l{{ l.id }}" {% if stamp %}data-stamp="{{ stamp }}"{% endif %} {% if open %}open{% endif %}>
   <summary>
     {{ headline(l.info, [l.shift_type] if l.kind == "offer" else l.wanted_type_list, l.mode if l.is_swap else "") }}
     <div class="line2">
