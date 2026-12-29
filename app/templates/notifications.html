@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Meldingen · {{ settings.app_name }}{% endblock %}
 {% block content %}
+<div data-live-page>
 {% if items %}
 <form class="toolbar" method="post" action="/meldingen/wissen" data-confirm="Alle meldingen wissen?">
   <button class="linkish" type="submit">Alles wissen</button>
@@ -15,5 +16,6 @@
 {% else %}
   <div class="empty">Geen meldingen.</div>
 {% endfor %}
+</div>
 </div>
 {% endblock %}
