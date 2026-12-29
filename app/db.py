@@ -18,6 +18,9 @@ from app.config import get_settings
 MIGRATIONS_LOCK = 7_200_001  # migrations/env.py
 CLEANUP_LOCK = 7_200_002  # services/housekeeping.py
 
+# Per pod. main.py lets no more requests in at once than fit in here.
+MAX_CONNECTIONS = 15
+
 
 class Base(DeclarativeBase):
     pass
@@ -26,7 +29,7 @@ class Base(DeclarativeBase):
 def make_engine(url: str) -> Engine:
     # pool_pre_ping: a connection the database dropped (restart, idle timeout) is replaced
     # instead of failing the next request. Small pool: one app process per pod, 2 pods.
-    return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=10)
+    return create_engine(url, pool_pre_ping=True, pool_size=5, max_overflow=MAX_CONNECTIONS - 5)
 
 
 engine = make_engine(get_settings().database_url)

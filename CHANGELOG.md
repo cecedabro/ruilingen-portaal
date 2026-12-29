@@ -11,6 +11,15 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
+## 0.17.4 (2026-12-29)
+
+- **Fix: the app could lock up when very many requests came in at once.** Requests held every
+  database connection while waiting for a thread, and every thread waited for a connection: 30
+  seconds of nothing, errors, and a restarted pod (load test with 120 people). Now no more
+  requests are handled at once than there are connections; the rest wait a moment.
+
+Schema change: none. New secret keys: none. Manifest changes: none.
+
 ## 0.17.3 (2026-12-27)
 
 - **Beheer → Leden** shows per member "e-mail ingesteld" or "geen e-mail", never the address:
