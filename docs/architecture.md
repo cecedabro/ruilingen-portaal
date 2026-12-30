@@ -129,6 +129,10 @@ queue once its answer is sent; mail that goes out afterwards doesn't keep others
   - copy buttons, "are you sure?" dialogs, the theme button (light → dark → roze, cookie
     `theme`), the pill editor for zalen, werkplekken and soorten on Beheer.
   Without JavaScript everything still works with full page loads.
+- **During a deploy** two releases run side by side. `style.css` and `app.js` have the hash of the
+  static files in their address (`/assets/<hash>/…`); only the pod that has exactly those files lets
+  them be cached. `app.js` sends its version along, and a page fetched from another release is
+  refused (409), so it's opened in full (`main.py`).
 - **Motion.** One system, at the end of `style.css`: `--t-press`, `--t`, `--t-page` and `--ease` for
   everything. What you tap shrinks or tints (never the browser's grey box), a choice fades to its
   colour, and pages move with view transitions: `app.js` sets `<html data-nav>` to `forward`,

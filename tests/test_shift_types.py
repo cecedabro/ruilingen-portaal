@@ -1,5 +1,6 @@
 """ "Alle diensten": choosing every ordinary type at once, and how that's shown."""
 
+import re
 from datetime import timedelta
 
 from app.db import SessionLocal
@@ -50,6 +51,19 @@ def test_looking_for_all_shifts_shows_one_label(people):
     # The choice survives an error in the form.
     page = d.post("/plaatsen", data={"kind": "wanted", "codes": ["alle"]}).text
     assert 'value="alle" data-all-types checked' in page
+
+
+def test_the_switch_says_what_it_leaves_out(people):
+    _, d = people["daan"]
+
+    def shown(**form):
+        page = d.post("/plaatsen", data={"kind": "wanted", **form}).text if form else None
+        page = page or d.get("/plaatsen?soort=gezocht").text
+        return re.search(r"data-without (hidden)?>([^<]*)<", page).groups()
+
+    assert shown() == (None, "behalve R en Inwerk")
+    assert shown(codes=["R"]) == (None, "behalve Inwerk")
+    assert shown(codes=["alle", "R", "Inwerk"]) == ("hidden", "")
 
 
 def test_all_shifts_as_what_you_want_back(people):

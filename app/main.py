@@ -19,7 +19,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from app.config import get_settings
 from app.db import MAX_CONNECTIONS, SessionLocal
 from app.services.housekeeping import cleanup
-from app.web.responses import APP_DIR, redirect, render
+from app.web.responses import APP_DIR, redirect, render, running_version
 from app.web.routes import ROUTERS
 from app.web.session import Forbidden, LoginRequired, same_origin
 
@@ -57,6 +57,7 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
+app.mount("/assets/{version}", StaticFiles(directory=APP_DIR / "static"), name="assets")
 for router in ROUTERS:
     app.include_router(router)
 
@@ -71,7 +72,7 @@ class WaitForAConnection:
     /healthz skips the queue, so a busy pod isn't mistaken for a dead one; static files need no
     database."""
 
-    SKIP = ("/healthz", "/static/")
+    SKIP = ("/healthz", "/static/", "/assets/")
 
     def __init__(self, app, limit: int):
         self.app = app
@@ -105,19 +106,45 @@ class WaitForAConnection:
             leave()
 
 
+def _asset_version(request: Request) -> str | None:
+    """The version a static file is asked for by, or None if it isn't a static file."""
+    path = request.url.path
+    if path.startswith("/assets/"):
+        return path.split("/")[2]
+    return request.query_params.get("v", "") if path.startswith("/static/") else None
+
+
+def _from_another_release(request: Request) -> bool:
+    """A page that app.js wants to swap into one that came from another release (still open on
+    somebody's phone since before a deploy). That would show new HTML with the old styling."""
+    return (
+        request.method == "GET"
+        and request.headers.get("sec-fetch-dest") == "empty"  # fetch(), not opening a page
+        and not request.url.path.startswith(("/live/", "/static/", "/assets/", "/healthz"))
+        and request.headers.get("x-app-version") != running_version()
+    )
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """Refuse cross-site POSTs, and add security and caching headers to every response."""
     if request.method not in ("GET", "HEAD", "OPTIONS") and not same_origin(request):
         return PlainTextResponse("Verzoek van een andere site geweigerd.", status_code=403)
+    if _from_another_release(request):  # app.js then opens the page the ordinary way
+        return PlainTextResponse(
+            "Nieuwe versie.", status_code=409, headers={"Cache-Control": "no-store"}
+        )
     response = await call_next(request)
     headers = response.headers
     headers.setdefault("Content-Security-Policy", CSP)
     headers.setdefault("X-Content-Type-Options", "nosniff")
     headers.setdefault("Referrer-Policy", "same-origin")
     headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-    if request.url.path.startswith("/static/"):
-        # Asset URLs carry ?v=<hash of the files>, so they can be cached forever.
+    version = _asset_version(request)
+    if version and version == running_version() and response.status_code in (200, 304):
+        # The URL has the hash of the files, so it can be cached forever. Only by the pod that has
+        # those files: during a deploy the other release is asked for them too, and its answer
+        # would stay in Cloudflare and on phones for a year.
         headers.setdefault("Cache-Control", "public, max-age=31536000, immutable")
     else:
         headers.setdefault("Cache-Control", "no-store")

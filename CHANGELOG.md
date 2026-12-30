@@ -25,6 +25,10 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **Profiel** is one page of lines that show their current setting and open in place. Mail about
   reactions has its own on/off button, so saving your name no longer touches it.
 - **"Alle diensten" is a switch** in its own bar above the types; turning it on folds them away.
+  It says what it leaves out ("behalve R en Inwerk") until you tick those.
+- **Smoother deploys:** a page still open from before a release now loads the next page in full
+  instead of putting it in the old styling, and the old release's files can no longer be cached
+  under the new one's address.
 - **One way of moving, everywhere:** what you tap reacts under your finger instead of flashing a
   grey box, choices fade to their colour, a page further in slides in from the right and back out
   again. "Reduce motion" on your phone leaves only the fades.
