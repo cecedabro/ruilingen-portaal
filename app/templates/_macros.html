@@ -28,13 +28,18 @@
 {%- if without %}<span class="without">{{ without }}</span>{% endif -%}
 {%- endmacro %}
 
-{# Tick boxes for several types. "Alle diensten" hides the ordinary ones (style.css); R and Inwerk
-   stay, since not everybody can work those (Beheer decides which). #}
+{# Tick boxes for several types. "Alle diensten" is a switch above them, not one of them: it folds
+   the ordinary ones away (style.css); R and Inwerk stay, since not everybody can work those
+   (Beheer decides which). #}
 {% macro types_picker(name, chosen) -%}
-<div class="typepick">
-  <label><input type="checkbox" name="{{ name }}" value="alle" data-all-types {% if "alle" in chosen %}checked{% endif %}><span>Alle diensten</span></label>
-  {% for t in shift_types.ordinary %}<label class="ordinary"><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
+<div class="types">
+  <label class="alltypes"><span>Alle diensten</span><input type="checkbox" name="{{ name }}" value="alle" data-all-types {% if "alle" in chosen %}checked{% endif %}></label>
+  <div class="ordinary"><div class="typepick">
+  {% for t in shift_types.ordinary %}<label><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
+  </div></div>
+  {% if shift_types.special %}<div class="typepick">
   {% for t in shift_types.special %}<label><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
+  </div>{% endif %}
 </div>
 {%- endmacro %}
 

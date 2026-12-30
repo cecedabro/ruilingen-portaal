@@ -1,6 +1,9 @@
 // Small extras; every page also works without this file.
 "use strict";
 document.documentElement.classList.add("js");
+// iOS only shows :active (how everything looks under your finger, style.css) if somebody listens.
+document.addEventListener("touchstart", function () {}, { passive: true });
+var EASE = "cubic-bezier(.32,.72,0,1)", T = 220; // as --ease and --t in style.css
 
 // ------------------------------------------------------------ per-page wiring (re-run after a swap)
 function init(root) {
@@ -137,7 +140,7 @@ function init(root) {
     function fit(input) { input.size = Math.max(4, input.value.length + 1); }
     function makeChip(from, value) {
       var span = document.createElement("span");
-      span.className = "chip";
+      span.className = "chip is-new";
       var input = document.createElement("input");
       input.name = from.name; input.value = value; input.maxLength = from.maxLength;
       input.setAttribute("aria-label", from.placeholder.replace("+ ", ""));
@@ -162,14 +165,17 @@ function init(root) {
       var x = e.target.closest(".chip-x");
       if (x) {
         var zaal = x.closest("[data-zaal]");
-        x.closest(".chip").remove(); retitle(zaal); touch(); return;
+        x.closest(".chip").querySelector("input").disabled = true; // gone for Opslaan right away
+        leave(x.closest(".chip"), function () { retitle(zaal); });
+        touch(); return;
       }
       var rm = e.target.closest("[data-remove-zaal]");
       if (rm) {
         var block = rm.closest("[data-zaal]");
         var n = block.querySelectorAll(".chip").length;
         if (n && !window.confirm("Deze zaal met " + n + (n === 1 ? " werkplek" : " werkplekken") + " weghalen? Pas na Opslaan is het definitief.")) return;
-        block.remove(); touch(); return;
+        block.querySelectorAll("input").forEach(function (i) { i.disabled = true; });
+        leave(block); touch(); return;
       }
       if (e.target.closest("[data-add-zaal]")) {
         var fresh = blank.cloneNode(true);
@@ -264,10 +270,42 @@ document.addEventListener("click", function (e) {
   if (btn && !window.confirm(btn.dataset.confirmClick)) e.preventDefault();
 });
 
+// ------------------------------------------------------------ motion that CSS can't do
+// Fade something away, then remove it.
+function leave(el, done) {
+  function end() { el.remove(); if (done) done(); }
+  if (!el.animate || !el.isConnected) return end();
+  var small = reducedMotion() ? {} : { transform: "scale(.9)" };
+  el.animate([{}, Object.assign({ opacity: 0 }, small)], { duration: 150, easing: EASE, fill: "forwards" });
+  setTimeout(end, 150); // not onfinish: that waits while the page isn't being drawn
+}
+
+// Safari can't yet animate a <details> to its own height in CSS, so it's measured here.
+var CSS_OPENS = window.CSS && CSS.supports("interpolate-size", "allow-keywords");
+document.addEventListener("click", function (e) {
+  var summary = e.target.closest("summary"), d = summary && summary.parentElement;
+  if (!d || CSS_OPENS || e.defaultPrevented || !d.animate || reducedMotion()) return;
+  if (e.target.closest("a, button")) return;
+  e.preventDefault();
+  var from = d.offsetHeight, open = !d.open || d.dataset.closing !== undefined;
+  if (d.sliding) { d.sliding.cancel(); clearTimeout(d.slideTimer); }
+  d.open = open;
+  var to = d.offsetHeight;
+  if (open) delete d.dataset.closing; else { d.open = true; d.dataset.closing = ""; }
+  d.sliding = d.animate([{ height: from + "px", overflow: "hidden" }, { height: to + "px", overflow: "hidden" }],
+    { duration: T, easing: EASE });
+  d.slideTimer = setTimeout(function () {
+    if (!open) { d.open = false; delete d.dataset.closing; }
+    d.sliding = null;
+  }, T);
+});
+
 // ------------------------------------------------------------ instant navigation
 // Pages are a few KB. The four tabs are fetched in the background, and following an in-app
 // link swaps the page in place instead of reloading it. Forms (POST) still load normally.
 var TABS = ["/aangeboden", "/gezocht", "/mijn", "/plaatsen"];
+// Opening these changes something (marks read, hides the banner): never fetched ahead of time.
+var ONCE = ["/meldingen", "/help"];
 var FRESH_MS = 20000;
 var cache = new Map(); // url -> {at, promise}
 
@@ -305,34 +343,71 @@ function slideTabMarker(from) {
   try {
     to.animate(
       [{ transform: "translateX(" + dx + "px) scaleX(" + (a.width / b.width) + ")" }, { transform: "none" }],
-      { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)", pseudoElement: "::before" }
+      { duration: 280, easing: EASE, pseudoElement: "::before" }
     );
   } catch (err) { /* older browsers can't animate pseudo-elements: no slide, no harm */ }
 }
 
-function swap(html, url, push) {
+// Which way the page moves (style.css, "motion"): a page further in comes from the right, going
+// back returns it there; the tabs lie side by side; the same page again (a filter) cross-fades.
+function depth(path) { return TABS.indexOf(path) >= 0 ? 0 : /^\/beheer\/./.test(path) ? 2 : 1; }
+function direction(from, to, popped) {
+  if (from === to) return "fade";
+  var step = depth(to) - depth(from);
+  if (!step && !depth(to)) return TABS.indexOf(to) > TABS.indexOf(from) ? "next" : "prev";
+  if (popped) return popped < 0 ? "back" : "forward";
+  return step < 0 ? "back" : "forward";
+}
+
+function swap(html, url, push, dir, y) {
   var doc = new DOMParser().parseFromString(html, "text/html");
   var old = currentTab();
   var from = old && old.getBoundingClientRect();
   var apply = function () {
     document.title = doc.title;
+    if (push) {
+      history.replaceState({ n: visit, y: window.scrollY }, ""); // to come back to
+      history.pushState({ n: ++visit }, "", url);
+    }
+    shownPath = location.pathname;
     document.body.replaceWith(doc.body);
-    if (push) history.pushState({}, "", url);
     var hash = url.split("#")[1];
     var target = hash && document.getElementById(hash);
-    if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
+    if (target) target.scrollIntoView(); else window.scrollTo(0, y || 0);
     init(document);
     slideTabMarker(from);
     liveSoon(300); // this page may come from the cache
   };
-  // No view transition here: the swap itself takes a few ms, an animation would only add delay.
-  apply();
+  if (!dir) return apply();
+  if (!document.startViewTransition) { // older Safari: only the new page moves
+    apply();
+    var x = { next: 28, forward: 28, prev: -28, back: -28 }[dir] || 0;
+    if (!reducedMotion()) document.querySelector("main").animate(
+      [{ opacity: 0, transform: "translateX(" + x + "px)" }, { opacity: 1, transform: "none" }],
+      { duration: T, easing: EASE });
+    return;
+  }
+  document.documentElement.dataset.nav = dir;
+  var move = moving = document.startViewTransition(apply);
+  move.ready.catch(function () { /* skipped: the page is there, it just didn't move */ });
+  move.finished.catch(function () {}).then(function () {
+    if (moving === move) delete document.documentElement.dataset.nav;
+  });
 }
 
-function go(url, push) {
-  fetchPage(url.split("#")[0], false)
-    .then(function (html) { swap(html, url, push); })
-    .catch(function () { location.href = url; });
+var visit = (history.state && history.state.n) || 0; // counts up with every page, to tell back from forward
+var shownPath = location.pathname, moving = null, asked = 0;
+
+// popped: a number when the browser's back (< 0) or forward button did it; still: don't animate.
+function go(url, push, popped, y, still) {
+  var page = url.split("#")[0], path = page.split("?")[0], mine = ++asked;
+  var dir = still ? "" : direction(shownPath, path, popped);
+  var once = ONCE.indexOf(path) >= 0;
+  if (once) cache.delete(page);
+  fetchPage(page, false).then(function (html) {
+    if (once) { cache.clear(); bellStamp = null; pageStale = false; } // it changed what the other pages say
+    if (mine === asked) swap(html, url, push, dir, y); // else you've tapped something else since
+  }).catch(function () { if (mine === asked) location.href = url; });
 }
 
 function swappable(a) {
@@ -340,8 +415,8 @@ function swappable(a) {
   var u = new URL(a.href, location.href);
   if (u.origin !== location.origin) return false;
   if (u.pathname === location.pathname && u.search === location.search && u.hash) return false;
-  // Only pages that are safe to fetch ahead of time (not /meldingen: opening it marks read).
-  return TABS.indexOf(u.pathname) >= 0 || u.pathname === "/account" || u.pathname === "/privacy";
+  return TABS.indexOf(u.pathname) >= 0 || ONCE.indexOf(u.pathname) >= 0 ||
+    u.pathname === "/account" || u.pathname === "/privacy" || /^\/beheer(\/[a-z]+)?$/.test(u.pathname);
 }
 
 document.addEventListener("click", function (e) {
@@ -358,12 +433,15 @@ document.addEventListener("pointerdown", function (e) {
   var a = e.target.closest("a[href]");
   if (swappable(a)) {
     var u = new URL(a.href, location.href);
-    fetchPage(u.pathname + u.search, true);
+    if (ONCE.indexOf(u.pathname) < 0) fetchPage(u.pathname + u.search, true);
   }
 }, { passive: true });
 
-window.addEventListener("popstate", function () {
-  go(location.pathname + location.search + location.hash, false);
+window.addEventListener("popstate", function (e) {
+  var state = e.state || {}, n = state.n || 0, popped = n < visit ? -1 : 1;
+  visit = n;
+  // After a swipe from the edge the phone has already shown the page sliding.
+  go(location.pathname + location.search + location.hash, false, popped, state.y, e.hasUAVisualTransition);
 });
 
 function prefetchTabs() {
@@ -536,10 +614,10 @@ function toast(text, link) {
   x.className = "notif-x";
   x.textContent = "×";
   x.setAttribute("aria-label", "Sluiten");
-  x.addEventListener("click", function () { box.remove(); });
+  x.addEventListener("click", function () { leave(box); });
   box.append(a, x);
   document.body.appendChild(box);
-  setTimeout(function () { box.remove(); }, TOAST_MS);
+  setTimeout(function () { leave(box); }, TOAST_MS);
 }
 
 // Mijn and Meldingen: replace the content, but not under a finger or while a form is being
