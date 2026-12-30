@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_rows.html" import choice_line, copy_link, line %}
+{% from "_rows.html" import choice_line, copy_link, line, theme_icon %}
 {% block title %}Profiel · {{ settings.app_name }}{% endblock %}
 {% block content %}
 {% set weeks = settings.retention_days // 7 %}
@@ -56,7 +56,13 @@
   {# One form: a closed line still sends its choice. #}
   <form class="rows" method="post" action="/account/voorkeuren">
     {% set theme_now %}<span data-theme-name>{{ themes[theme] }}</span>, op dit apparaat{% endset %}
-    {{ choice_line("Thema", "theme", themes, theme, theme_now) }}
+    {% call line("Thema", theme_now) %}
+      <div class="iconpick">
+        {% for value, label in themes.items() %}
+        <label><input type="radio" name="theme" value="{{ value }}" {% if theme == value %}checked{% endif %}><span class="themepic" data-pic="{{ value }}">{{ theme_icon(value) }}</span><span>{{ label }}</span></label>
+        {% endfor %}
+      </div>
+    {% endcall %}
     {% call line("App-icoon", ICON_CHOICES[icon] ~ ", op dit apparaat") %}
       <div class="iconpick">
         {% for value, label in ICON_CHOICES.items() %}

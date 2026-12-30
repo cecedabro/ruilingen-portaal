@@ -48,7 +48,7 @@ function init(root) {
       var radio = document.querySelector('input[name=theme][value="' + next + '"]');
       var shown = document.querySelector("[data-theme-name]");
       if (radio) radio.checked = true;
-      if (radio && shown) shown.textContent = radio.nextElementSibling.textContent;
+      if (radio && shown) shown.textContent = radio.closest("label").textContent.trim();
       document.cookie = "theme=" + next + "; max-age=31536000; path=/; samesite=lax" + secure;
       btn.setAttribute("aria-label", LABEL[next]);
       btn.title = LABEL[next];
@@ -361,15 +361,16 @@ function slideTabMarker(from) {
   } catch (err) { /* older browsers can't animate pseudo-elements: no slide, no harm */ }
 }
 
-// Which way the page moves (style.css, "motion"): a page further in comes from the right, going
-// back returns it there; the tabs lie side by side; the same page again (a filter) cross-fades.
-function depth(path) { return TABS.indexOf(path) >= 0 ? 0 : /^\/beheer\/./.test(path) ? 2 : 1; }
-function direction(from, to, popped) {
+// How the page moves (style.css, "motion"): the tabs lie side by side; a page under another one
+// (Beheer, Leden) slides in from the right and back; pages that stand on their own replace what's
+// there; the same page again (a filter) cross-fades.
+function direction(from, to) {
   if (from === to) return "fade";
-  var step = depth(to) - depth(from);
-  if (!step && !depth(to)) return TABS.indexOf(to) > TABS.indexOf(from) ? "next" : "prev";
-  if (popped) return popped < 0 ? "back" : "forward";
-  return step < 0 ? "back" : "forward";
+  var a = TABS.indexOf(from), b = TABS.indexOf(to);
+  if (a >= 0 && b >= 0) return b > a ? "next" : "prev";
+  if (to.indexOf(from + "/") === 0) return "forward";
+  if (from.indexOf(to + "/") === 0) return "back";
+  return "switch";
 }
 
 function swap(html, url, push, dir, y) {
@@ -379,8 +380,8 @@ function swap(html, url, push, dir, y) {
   var apply = function () {
     document.title = doc.title;
     if (push) {
-      history.replaceState({ n: visit, y: window.scrollY }, ""); // to come back to
-      history.pushState({ n: ++visit }, "", url);
+      history.replaceState({ y: window.scrollY }, ""); // to come back to
+      history.pushState({}, "", url);
     }
     shownPath = location.pathname;
     document.body.replaceWith(doc.body);
@@ -408,13 +409,12 @@ function swap(html, url, push, dir, y) {
   });
 }
 
-var visit = (history.state && history.state.n) || 0; // counts up with every page, to tell back from forward
 var shownPath = location.pathname, moving = null, asked = 0;
 
-// popped: a number when the browser's back (< 0) or forward button did it; still: don't animate.
-function go(url, push, popped, y, still) {
+// y: how far down to start (going back); still: don't animate.
+function go(url, push, y, still) {
   var page = url.split("#")[0], path = page.split("?")[0], mine = ++asked;
-  var dir = still ? "" : direction(shownPath, path, popped);
+  var dir = still ? "" : direction(shownPath, path);
   var once = ONCE.indexOf(path) >= 0;
   if (once) cache.delete(page);
   fetchPage(page, false).then(function (html) {
@@ -451,10 +451,8 @@ document.addEventListener("pointerdown", function (e) {
 }, { passive: true });
 
 window.addEventListener("popstate", function (e) {
-  var state = e.state || {}, n = state.n || 0, popped = n < visit ? -1 : 1;
-  visit = n;
   // After a swipe from the edge the phone has already shown the page sliding.
-  go(location.pathname + location.search + location.hash, false, popped, state.y, e.hasUAVisualTransition);
+  go(location.pathname + location.search + location.hash, false, (e.state || {}).y, e.hasUAVisualTransition);
 });
 
 function prefetchTabs() {

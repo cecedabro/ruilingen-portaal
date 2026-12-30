@@ -35,8 +35,11 @@ Schema change: none. New secret keys: none. Manifest changes: none.
   instead of putting it in the old styling, and the old release's files can no longer be cached
   under the new one's address.
 - **One way of moving, everywhere:** what you tap reacts under your finger instead of flashing a
-  grey box, choices fade to their colour, a page further in slides in from the right and back out
-  again. "Reduce motion" on your phone leaves only the fades.
+  grey box, choices fade to their colour, a page under another one (Beheer, Leden) slides in from the right
+  and back out, and Profiel, Beheer and Help come up in place of what was there. "Reduce motion" on your phone leaves only the fades.
+- **Help** is rebuilt: short steps per situation that open in place, and the login guide with
+  pictures as a PDF (`scripts/login_guide.py` makes it).
+- Beheer → Leden shows a check for a verified e-mail address. Profiel shows the themes as pictures.
 - The demo data button is gone from Beheer; `python -m app.cli demo-remove` still does it.
 
 Schema change: none. New secret keys: none. Manifest changes: none.
