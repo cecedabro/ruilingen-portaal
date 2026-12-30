@@ -18,7 +18,7 @@ from app.models import (
     User,
 )
 from app.services.listings import Deal
-from app.shifts import DAYPARTS, ShiftTypes, filter_keys, is_time
+from app.shifts import DAYPART_START, DAYPART_UNTIL, DAYPARTS, ShiftTypes, filter_keys, is_time
 
 MAX_PICKER_WEEKS = 8
 
@@ -51,32 +51,59 @@ def open_listings(db: Session, kind: Kind, now: datetime) -> list[Listing]:
 
 @dataclass(frozen=True)
 class Place:
-    """A listing's place on a board, with its number."""
+    """A listing's place on a board: under one dagdeel of its day, with its number there. A
+    request for "hele dag" has a place (and a number) under each dagdeel."""
 
     listing: Listing
-    rank: int  # #1, #2, ...: order of posting among the listings of this day
+    part: str
+    rank: int  # #1, #2, ...: order of posting among the places of this day and dagdeel
+    key: str  # "12", and "12-avond" for a second place of the same listing: unique on the page
+
+
+@dataclass(frozen=True)
+class Heading:
+    """ "Zaterdag avond", above the places of that dagdeel."""
+
+    day: date
+    part: str
 
     @property
     def key(self) -> str:
-        """Unique on the page."""
-        return str(self.listing.id)
+        return f"kop-{self.day.isoformat()}-{self.part}"
 
 
-def places(listings: list[Listing], *, by_start_time: bool = False) -> list[Place]:
-    """The board in order: per day, whoever posted first (colleagues care who was first for
-    *their* day); with `by_start_time` a day is ordered by shift time instead. Computed before
-    filtering, so a filter never changes a number."""
-    seen: dict[date, int] = {}
+def places(listings: list[Listing], now: datetime, *, by_start_time: bool = False) -> list[Place]:
+    """The board in order: per day, per dagdeel, whoever posted first (colleagues care who was
+    first for *their* evening); with `by_start_time` a dagdeel is ordered by shift time instead.
+    Computed before filtering, so a filter never changes a number."""
+    seen: dict[tuple[date, str], int] = {}
     found = []
     for lst in sorted(listings, key=lambda lst: (lst.created_at, lst.id)):
-        seen[lst.date] = rank = seen.get(lst.date, 0) + 1
-        found.append(Place(lst, rank))
+        parts = lst.info.parts_of_day
+        if len(parts) > 1 and lst.date == now.date():  # "hele dag" today: only what's left of it
+            parts = [p for p in parts if now.hour < DAYPART_UNTIL[p]]
+        for i, part in enumerate(parts):
+            seen[lst.date, part] = rank = seen.get((lst.date, part), 0) + 1
+            found.append(Place(lst, part, rank, f"{lst.id}-{part}" if i else str(lst.id)))
 
     def order(place: Place):
         start = place.listing.info.sort_key if by_start_time else ""
-        return (place.listing.date, start, place.rank)
+        return (place.listing.date, DAYPARTS.index(place.part), start, place.rank)
 
     return sorted(found, key=order)
+
+
+def with_headings(items: list[Place]) -> list[Heading | Place]:
+    """The places with a heading above each new day + dagdeel."""
+    rows: list[Heading | Place] = []
+    current = None
+    for place in items:
+        heading = Heading(place.listing.date, place.part)
+        if heading != current:
+            rows.append(heading)
+            current = heading
+        rows.append(place)
+    return rows
 
 
 def my_open_offers(db: Session, user: User, now: datetime) -> list[Listing]:
@@ -175,7 +202,7 @@ class BoardFilter:
         taken = bool(listing.pending_reactions)
         return not (
             (self.soort and not any(self.soort in filter_keys(t) for t in types))
-            or (self.dagdeel and listing.info.part_of_day != self.dagdeel)
+            or (self.dagdeel and self.dagdeel not in listing.info.parts_of_day)
             or (self.zaal and (listing.hall or "").lower() != self.zaal.lower())
             or (self.vrij == "vrij" and taken)
             or (self.vrij == "bezet" and not taken)
@@ -192,8 +219,19 @@ class BoardFilter:
             return True
         return info.sort_key >= self.vanaf
 
+    def _wants_part(self, place: Place) -> bool:
+        """For a "hele dag" request: under which of its dagdelen it's shown."""
+        if self.dagdeel:
+            return place.part == self.dagdeel
+        return not self.vanaf or place.part == "avond" or DAYPART_START[place.part] >= self.vanaf
+
     def apply(self, items: list[Place]) -> list[Place]:
-        return [place for place in items if self.matches(place.listing)]
+        return [
+            place
+            for place in items
+            if self.matches(place.listing)
+            and (len(place.listing.info.parts_of_day) == 1 or self._wants_part(place))
+        ]
 
 
 # ---------------------------------------------------------------- day picker

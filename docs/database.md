@@ -71,7 +71,7 @@ Full column-level diagram: [erd.md](erd.md).
 | `hall`, `workplace` | offer: optional, chosen from the admin lists |
 | `note` | "opmerking", max 200 characters |
 | `status` | `open` → `taken` (owner confirmed a reaction) or `removed` |
-| `created_at` | posting time: decides the #1, #2 posting rank among the shifts of the same day |
+| `created_at` | posting time: decides the #1, #2 posting rank among the shifts of the same day and dagdeel |
 | `closed_at` | when it became taken/removed |
 | `mail_sent_at`, `mail_sent_by_id` | someone said "Verstuurd" for the planning mail |
 
