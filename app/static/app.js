@@ -38,6 +38,11 @@ function init(root) {
         html.dataset.theme = next;
         syncThemeColor();
       }
+      // On Profiel: keep "Thema" in step, or saving that form would put the old theme back.
+      var radio = document.querySelector('input[name=theme][value="' + next + '"]');
+      var shown = document.querySelector("[data-theme-name]");
+      if (radio) radio.checked = true;
+      if (radio && shown) shown.textContent = radio.nextElementSibling.textContent;
       document.cookie = "theme=" + next + "; max-age=31536000; path=/; samesite=lax" + secure;
       btn.setAttribute("aria-label", LABEL[next]);
       btn.title = LABEL[next];
@@ -99,7 +104,7 @@ function init(root) {
     var hint = document.createElement("p");
     hint.className = "meta overnight-hint";
     hint.setAttribute("aria-live", "polite");
-    endEl.closest(".field").parentNode.after(hint);
+    (endEl.closest(".timerow") || endEl.closest(".field").parentNode).after(hint);
     function update() {
       var s = startEl.value, e = endEl.value, text = "";
       if (s && e && e < s) {
@@ -113,7 +118,7 @@ function init(root) {
     form.addEventListener("change", update);
     update();
   });
-  // Beheer, zalen en werkplekken: werkplekken are pills (each a text field, so tap to rename),
+  // Beheer, Zalen en tijden and Soorten: the names are pills (each a text field, so tap to rename),
   // × removes one, Enter in the dashed field adds one. Nothing is saved until Opslaan; without
   // JavaScript every pill is simply a text field and an empty one is dropped on save.
   root.querySelectorAll("form[data-venue]").forEach(function (form) {
@@ -122,17 +127,24 @@ function init(root) {
     var addBtn = form.querySelector("[data-add-zaal]");
     var added = 0;
     function touch() { if (dirty) dirty.hidden = false; }
+    // The closed line of a zaal says what's in it, also while you're still editing.
+    function retitle(block) {
+      if (!block) return;
+      var places = Array.from(block.querySelectorAll(".chip input")).map(function (i) { return i.value.trim(); }).filter(Boolean);
+      block.querySelector("[data-zaal-name]").textContent = block.querySelector(".zaal-name").value.trim() || "Nieuwe zaal";
+      block.querySelector("[data-zaal-places]").textContent = places.join(", ") || "nog geen werkplekken";
+    }
     function fit(input) { input.size = Math.max(4, input.value.length + 1); }
-    function makeChip(name, value) {
+    function makeChip(from, value) {
       var span = document.createElement("span");
       span.className = "chip";
       var input = document.createElement("input");
-      input.name = name; input.value = value; input.maxLength = 60;
-      input.setAttribute("aria-label", "Werkplek");
+      input.name = from.name; input.value = value; input.maxLength = from.maxLength;
+      input.setAttribute("aria-label", from.placeholder.replace("+ ", ""));
       fit(input);
       var x = document.createElement("button");
       x.type = "button"; x.className = "chip-x"; x.textContent = "×";
-      x.setAttribute("aria-label", value + " verwijderen");
+      x.setAttribute("aria-label", value + " weghalen");
       span.append(input, x);
       return span;
     }
@@ -140,14 +152,18 @@ function init(root) {
     form.querySelectorAll(".chip-x, [data-remove-zaal]").forEach(function (b) { b.hidden = false; });
     var blank = template && template.firstElementChild.cloneNode(true);
     if (template) template.remove();
-    if (addBtn && blank) addBtn.hidden = false;
+    if (addBtn && blank) addBtn.parentNode.hidden = false;
     form.addEventListener("input", function (e) {
-      if (e.target.closest(".chip") ) fit(e.target);
+      if (e.target.closest(".chip")) fit(e.target);
+      retitle(e.target.closest("[data-zaal]"));
       touch();
     });
     form.addEventListener("click", function (e) {
       var x = e.target.closest(".chip-x");
-      if (x) { x.closest(".chip").remove(); touch(); return; }
+      if (x) {
+        var zaal = x.closest("[data-zaal]");
+        x.closest(".chip").remove(); retitle(zaal); touch(); return;
+      }
       var rm = e.target.closest("[data-remove-zaal]");
       if (rm) {
         var block = rm.closest("[data-zaal]");
@@ -161,6 +177,8 @@ function init(root) {
         fresh.querySelector("[name=hall_key]").value = key;
         fresh.querySelector(".chip-new").name = "places_" + key;
         fresh.querySelector("[data-remove-zaal]").hidden = false;
+        fresh.open = true;
+        retitle(fresh);
         addBtn.parentNode.before(fresh);
         fresh.querySelector(".zaal-name").focus();
         touch();
@@ -172,7 +190,7 @@ function init(root) {
       if (t.matches(".chip-new")) {
         e.preventDefault();
         var value = t.value.trim();
-        if (value) { t.parentNode.insertBefore(makeChip(t.name, value), t); t.value = ""; touch(); }
+        if (value) { t.parentNode.insertBefore(makeChip(t, value), t); t.value = ""; retitle(t.closest("[data-zaal]")); touch(); }
       } else if (t.matches(".chip input, .zaal-name")) {
         e.preventDefault();
         t.blur();
@@ -230,7 +248,7 @@ function init(root) {
 }
 
 // "Are you sure?" for destructive forms (data-confirm) and single buttons (data-confirm-click).
-// A link to one shift (#l42, e.g. after reacting) opens that card.
+// A link to one shift (#l42, e.g. after reacting) or one line (#email) opens it.
 function openTarget() {
   var el = location.hash && document.getElementById(location.hash.slice(1));
   if (el && el.tagName === "DETAILS") el.open = true;

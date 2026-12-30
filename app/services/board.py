@@ -18,9 +18,8 @@ from app.models import (
     User,
 )
 from app.services.listings import Deal
-from app.shifts import DAYPART_START, DAYPART_UNTIL, DAYPARTS, is_time
+from app.shifts import DAYPART_START, DAYPART_UNTIL, DAYPARTS, ShiftTypes, filter_keys, is_time
 
-FILTER_LETTERS = ("H", "G", "C", "P", "R", "I")  # "H" matches H, HG, PGH, ...; "I" = Inwerk
 MAX_PICKER_WEEKS = 8
 
 
@@ -170,7 +169,7 @@ class BoardFilter:
     """Board filters as they come from the query string; empty means "no filter". Unknown
     values are dropped, so a hand-edited URL can't break the page."""
 
-    soort: str = ""
+    soort: str = ""  # a letter ("H" finds H, HG, PGH, ...) or a word ("Inwerk")
     dagdeel: str = ""
     zaal: str = ""
     vrij: str = ""  # "vrij" = nobody reacted yet, "bezet" = someone did
@@ -178,13 +177,15 @@ class BoardFilter:
     vanaf: str = ""  # "17:00": only shifts that start at or after this time
 
     @classmethod
-    def parse(cls, soort="", dagdeel="", zaal="", vrij="", dagen=(), vanaf="") -> "BoardFilter":
+    def parse(
+        cls, types: ShiftTypes, soort="", dagdeel="", zaal="", vrij="", dagen=(), vanaf=""
+    ) -> "BoardFilter":
         days = set()
         for value in list(dagen)[: 7 * MAX_PICKER_WEEKS]:
             with contextlib.suppress(ValueError):
                 days.add(date.fromisoformat(value))
         return cls(
-            soort=soort if soort in FILTER_LETTERS else "",
+            soort=soort if soort in types.filters else "",
             dagdeel=dagdeel if dagdeel in DAYPARTS else "",
             zaal=" ".join(zaal.split())[:60],
             vrij=vrij if vrij in ("vrij", "bezet") else "",
@@ -197,10 +198,10 @@ class BoardFilter:
         return any((self.soort, self.dagdeel, self.zaal, self.vrij, self.dagen, self.vanaf))
 
     def matches(self, listing: Listing) -> bool:
-        types = (listing.shift_type or "") + "".join(listing.wanted_type_list)
+        types = [listing.shift_type] if listing.shift_type else listing.wanted_type_list
         taken = bool(listing.pending_reactions)
         return not (
-            (self.soort and self.soort not in types)
+            (self.soort and not any(self.soort in filter_keys(t) for t in types))
             or (self.dagdeel and self.dagdeel not in listing.info.parts_of_day)
             or (self.zaal and (listing.hall or "").lower() != self.zaal.lower())
             or (self.vrij == "vrij" and taken)

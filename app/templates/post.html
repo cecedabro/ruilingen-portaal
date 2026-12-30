@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% import "_macros.html" as m %}
+{% import "_macros.html" as m with context %}
 {% block title %}Plaatsen · {{ settings.app_name }}{% endblock %}
 {% block content %}
 {% set offer = kind == "offer" %}
@@ -18,7 +18,7 @@
   <fieldset class="field only-offer" {% if not offer %}disabled{% endif %}>
     <legend>Soort <span class="req" aria-hidden="true">*</span></legend>
     <div class="typepick">
-      {% for t in SHIFT_TYPES %}<label><input type="radio" name="code" value="{{ t }}" {% if form.code == t %}checked{% endif %} data-need="soort" required><span>{{ t }}</span></label>{% endfor %}
+      {% for t in shift_types.all %}<label><input type="radio" name="code" value="{{ t }}" {% if form.code == t %}checked{% endif %} data-need="soort" required><span>{{ t }}</span></label>{% endfor %}
     </div>
   </fieldset>
   <fieldset class="field only-offer" {% if not offer %}disabled{% endif %}>

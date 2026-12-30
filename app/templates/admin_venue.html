@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_rows.html" import beheer_head, chips %}
+{% block title %}Zalen en tijden · {{ settings.app_name }}{% endblock %}
+
+{% macro zaal(key, name, places) -%}
+<details data-zaal>
+  <summary><span class="what"><b data-zaal-name>{{ name or "+ Zaal" }}</b><span class="meta" data-zaal-places>{{ places | join(", ") if places else ("nog geen werkplekken" if name else "nieuwe zaal met werkplekken") }}</span></span><span class="chev" aria-hidden="true"></span></summary>
+  <div class="inside">
+    <input type="hidden" name="hall_key" value="{{ key }}">
+    <div class="field"><label>Naam van de zaal
+      <input class="zaal-name" name="hall" value="{{ name }}" maxlength="60" placeholder="Nieuwe zaal"></label></div>
+    <p class="meta">Werkplekken in deze zaal</p>
+    {{ chips("places_" ~ key, places, "Werkplek", where=" in " ~ name if name else "") }}
+    <div><button class="linkish danger" type="button" data-remove-zaal hidden>Zaal weghalen</button></div>
+  </div>
+</details>
+{%- endmacro %}
+
+{% block content %}
+{{ beheer_head("Zalen en tijden") }}
+
+<form method="post" action="/beheer/zalen" data-venue>
+  <section class="group">
+    <h3>Zalen</h3>
+    <div class="rows">
+      {% for hall, names in places_by_hall.items() %}
+      {{ zaal(loop.index, hall, names) }}
+      {% endfor %}
+      <div data-new-zaal>{{ zaal("n", "", []) }}</div>
+      <div class="inside" hidden><button class="btn" type="button" data-add-zaal>+ Zaal</button></div>
+    </div>
+    <p class="meta">Tik op een naam om te wijzigen en op × om weg te halen. Typ in het stippelvak om iets toe te voegen.<span class="nojs"> Zonder JavaScript haal je iets weg door de naam leeg te maken.</span></p>
+  </section>
+
+  <section class="group">
+    <h3>Werkplekken voor alle zalen</h3>
+    <div class="rows"><div class="inside">{{ chips("places_all", places_everywhere, "Werkplek", where=" voor elke zaal") }}</div></div>
+    <p class="meta">Staan bij elke zaal in het formulier, bijvoorbeeld "Overig".</p>
+  </section>
+
+  <section class="group">
+    <h3>Standaardtijden per dagdeel</h3>
+    <div class="rows"><div class="inside">
+      {% for part, (start, end) in daypart_times.items() %}
+      <div class="timerow">
+        <span>{{ part }}</span>
+        <input type="time" name="{{ part }}_start" value="{{ start }}" aria-label="{{ part }}, begin" required>
+        <span aria-hidden="true">–</span>
+        <input type="time" name="{{ part }}_end" value="{{ end }}" aria-label="{{ part }}, eind" required>
+      </div>
+      {% endfor %}
+    </div></div>
+    <p class="meta">Kiest iemand bij Plaatsen een dagdeel, dan worden begin en eind hiermee ingevuld.</p>
+  </section>
+
+  <div class="savebar sticky">
+    <button class="btn primary" type="submit">Opslaan</button>
+    <span class="meta" data-dirty hidden>Niet opgeslagen</span>
+  </div>
+</form>
+{% endblock %}

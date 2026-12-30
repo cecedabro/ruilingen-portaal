@@ -110,7 +110,9 @@ queue once its answer is sent; mail that goes out afterwards doesn't keep others
 - **Server-rendered.** Every page is complete HTML. Templates extend `base.html` (header, tab
   bar, flash messages, footer); `_macros.html` has the shift card used on every board: a
   `<details>` element whose two-line summary (day + time + type, then who + status) is the
-  list view, and which opens on tap to show zaal/werkplek/opmerking and the actions.
+  list view, and which opens on tap to show zaal/werkplek/opmerking and the actions. `_rows.html`
+  has the lines of Profiel and Beheer: each shows its current value and opens in place, or goes to
+  its own page (`/beheer/leden`, `/uitnodigen`, `/mail`, `/soorten`, `/zalen`).
 - **No framework.** `static/app.js` (~300 lines) only does progressive enhancement:
   - *instant navigation*: the four tabs are fetched in the background after a page loads
     (with an `X-Prefetch` header) and links swap `<body>` in place instead of reloading. A
@@ -125,7 +127,7 @@ queue once its answer is sent; mail that goes out afterwards doesn't keep others
     or Meldingen is refreshed in place, unless you're filling in a form there;
   - filters apply on change; Geven/Nemen switches without a request; a dagdeel fills in typical times;
   - copy buttons, "are you sure?" dialogs, the theme button (light → dark → roze, cookie
-    `theme`), the pill editor for zalen and werkplekken on Beheer.
+    `theme`), the pill editor for zalen, werkplekken and soorten on Beheer.
   Without JavaScript everything still works with full page loads.
 - **Styling.** All of it is in `static/style.css`: no inline styles (the CSP blocks them) and
   no hardcoded colours in rules. Design tokens (CSS variables) sit at the top. The dark and roze
@@ -158,7 +160,7 @@ There are no passwords. Ways in:
 | How | Where | Notes |
 |---|---|---|
 | Invite link `/join/<code>` | group chat description, or extra links from Beheer | ask a unique name, then log in |
-| One-time login link `/login/<token>` | Account → "Ander apparaat koppelen", or Beheer → Inloglink | single use, 20 min (admin: 24 h), stored hashed |
+| One-time login link `/login/<token>` | Profiel → "Ander apparaat koppelen", or Beheer → Leden → Inloglink maken | single use, 20 min (admin: 24 h), stored hashed |
 | Login link by mail | `/login`, "Mail me een inloglink" | only to a confirmed address; the page answers the same for an unknown one; 5 links per person per hour, 20 requests per IP per 10 min |
 | `python -m app.cli admin-link "Name"` | server shell | bootstrap the first admin |
 

@@ -28,7 +28,9 @@ from tests.helpers import (
 def test_notification_mail_respects_setting(people):
     daan, d_client = people["daan"]
     _, n_client = people["noor"]
-    d_client.post("/account", data={"name": "Daan Bakker"})  # checkbox unticked → off
+    page = d_client.post("/account/mail", data={"on": "false"}).text
+    assert "Mail bij een reactie uitgezet" in page and "Aanzetten" in page
+    d_client.post("/account", data={"name": "Daan B."})  # a new name leaves the mail setting alone
     listing = post_offer(d_client)
     mail.outbox.clear()
     n_client.post(f"/listings/{listing.id}/react")
@@ -120,7 +122,7 @@ def _email_of(name):
 def test_account_shows_address_pending_state_and_remove():
     d = join(TestClient(app), "Daan Bakker")  # joined with just a name: no address yet
     page = d.get("/account").text
-    assert "Toevoegen" in page and "Adres wijzigen" not in page  # no address yet
+    assert "Toevoegen" in page and "Nieuw e-mailadres" not in page  # no address yet
 
     d.post("/account/email", data={"email": "daan@voorbeeld.nl"})
     page = d.get("/account").text
@@ -130,7 +132,7 @@ def test_account_shows_address_pending_state_and_remove():
     _confirm_email(d, "daan@voorbeeld.nl")
     page = d.get("/account").text
     assert "Wacht op bevestiging" not in page
-    assert "Adres wijzigen" in page and "E-mailadres verwijderen" in page
+    assert "Nieuw e-mailadres" in page and "E-mailadres verwijderen" in page
     assert _email_of("Daan Bakker") == "daan@voorbeeld.nl"
 
 

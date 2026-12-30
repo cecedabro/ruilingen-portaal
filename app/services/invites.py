@@ -78,8 +78,14 @@ def old_link_count(db: Session) -> int:
     return len(_old_links(db))
 
 
+def live_link_count(db: Session) -> int:
+    """Extra links that still work."""
+    extra = db.scalars(select(InviteLink).where(InviteLink.is_main.is_(False)))
+    return sum(link.status == "actief" for link in extra)
+
+
 def clear_old_links(db: Session) -> int:
-    """Delete the extra links that no longer work, so the list on Beheer only shows live ones.
+    """Delete the extra links that no longer work, so the list on Uitnodigen only shows live ones.
     People who joined through them stay members; the group link is never touched."""
     old = _old_links(db)
     for link in old:

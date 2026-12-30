@@ -10,7 +10,7 @@ from app.models import (
     Listing,
 )
 from app.services.board import BoardFilter, places
-from app.shifts import DAYS_LONG
+from app.shifts import DAYS_LONG, DEFAULT_TYPES
 from tests.helpers import (
     TODAY,
     offer,
@@ -95,7 +95,7 @@ def test_a_whole_day_request_queues_under_every_dagdeel():
     assert found == [("2", "middag"), ("1", "avond"), ("2-avond", "avond"), ("3", "avond")]
 
     def parts(**flt):
-        shown = BoardFilter.parse(**flt).apply(places([listings[1]], before))
+        shown = BoardFilter.parse(DEFAULT_TYPES, **flt).apply(places([listings[1]], before))
         return [p.part for p in shown]
 
     assert parts() == ["ochtend", "middag", "avond"]
@@ -188,7 +188,7 @@ def test_filter_from_a_time(people):
 
 
 def test_time_filter_on_requests_without_times():
-    flt = BoardFilter.parse(vanaf="17:00")
+    flt = BoardFilter.parse(DEFAULT_TYPES, vanaf="17:00")
     day = TODAY + timedelta(days=1)
     assert flt.matches(Listing(date=day, daypart="avond"))  # avond starts 18:00
     assert not flt.matches(Listing(date=day, daypart="middag"))

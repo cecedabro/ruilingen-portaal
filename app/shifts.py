@@ -4,22 +4,62 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 
-# Letters in the order they happen within the shift: HG = bar first, cloakroom after the break.
+# What a letter stands for. A type is one or more letters in the order they happen within the
+# shift (HG = bar first, cloakroom after the break) or a word like "Inwerk".
 PARTS = {
-    "H": "Horeca (bar)",
+    "H": "Horeca",
     "G": "Garderobe",
     "C": "Champagnebar",
-    "P": "Programma's verkopen",
+    "P": "Programma's",
     "R": "Receptie",
-    "I": "Inwerkdienst",
 }
-SHIFT_TYPES = ["H", "HG", "GH", "G", "CGH", "CHG", "CH", "R", "PH", "PHG", "PGH", "Inwerk"]
-
-# Not everybody can work these, so they're always mentioned separately: "alle diensten" is every
-# other type, plus whichever of these were ticked as well.
-SPECIAL_TYPES = ["R", "Inwerk"]
-ORDINARY_TYPES = [t for t in SHIFT_TYPES if t not in SPECIAL_TYPES]
 ALL_ORDINARY = "alle"  # the "alle diensten" choice in a form
+
+
+@dataclass(frozen=True)
+class ShiftTypes:
+    """The types to choose from (services/shift_types.py loads them). Not everybody can work the
+    special ones, so those are always mentioned separately: "alle diensten" is every ordinary
+    type, plus whichever special ones were ticked as well."""
+
+    ordinary: tuple[str, ...]
+    special: tuple[str, ...]
+
+    @property
+    def all(self) -> tuple[str, ...]:
+        return self.ordinary + self.special
+
+    def chosen(self, codes: list[str]) -> list[str]:
+        """The valid types in a form's choice, in the fixed order; "alle" = every ordinary one."""
+        everything = ALL_ORDINARY in codes
+        return [t for t in self.all if t in codes or (everything and t in self.ordinary)]
+
+    def labels(self, codes: list[str]) -> tuple[list[str], str]:
+        """How a choice of types is shown: its labels, and what "alle diensten" leaves out.
+        (["H", "HG"], "") or (["alle diensten"], "behalve R en Inwerk")."""
+        if not set(self.ordinary) <= set(codes):
+            return list(codes), ""
+        *most, last = [t for t in self.special if t not in codes] or [""]
+        missing = f"{', '.join(most)} en {last}" if most else last
+        return ["alle diensten"], f"behalve {missing}" if missing else ""
+
+    @property
+    def filters(self) -> dict[str, str]:
+        """The board's Soort filter, {value: label}: per letter, and each word."""
+        keys = dict.fromkeys(key for t in self.all for key in filter_keys(t))
+        return {k: f"{k} · {PARTS[k]}" if k in PARTS else k for k in keys}
+
+
+# Until an admin changes them on Beheer.
+DEFAULT_TYPES = ShiftTypes(
+    ("H", "HG", "GH", "G", "CGH", "CHG", "CH", "PH", "PHG", "PGH"), ("R", "Inwerk")
+)
+
+
+def filter_keys(code: str) -> list[str]:
+    """What a type is found by: "HG" by H and by G, "Inwerk" by itself."""
+    return list(code) if set(code) <= set(PARTS) else [code]
+
 
 # Part of the day, for when the exact time doesn't matter or isn't known yet.
 DAYPARTS = ["ochtend", "middag", "avond"]
@@ -53,25 +93,6 @@ MONTHS_LONG = [
 ]
 
 
-def is_shift_type(code: str) -> bool:
-    return code in SHIFT_TYPES
-
-
-def chosen_types(codes: list[str]) -> list[str]:
-    """The valid types in a form's choice, in the fixed order; "alle" = every ordinary one."""
-    chosen = set(codes) | (set(ORDINARY_TYPES) if ALL_ORDINARY in codes else set())
-    return [t for t in SHIFT_TYPES if t in chosen]
-
-
-def type_labels(codes: list[str]) -> tuple[list[str], str]:
-    """How a choice of types is shown: its labels, and what "alle diensten" leaves out.
-    (["H", "HG"], "") or (["alle diensten"], "behalve R en Inwerk")."""
-    if not set(ORDINARY_TYPES) <= set(codes):
-        return list(codes), ""
-    missing = [t for t in SPECIAL_TYPES if t not in codes]
-    return ["alle diensten"], f"behalve {' en '.join(missing)}" if missing else ""
-
-
 def is_time(value: str) -> bool:
     return bool(_TIME.match(value or ""))
 
@@ -80,12 +101,6 @@ def shift_minutes(start: str, end: str) -> int:
     """Length of a shift in minutes; an end before the begin is on the next day."""
     minutes = (int(end[:2]) * 60 + int(end[3:])) - (int(start[:2]) * 60 + int(start[3:]))
     return minutes if minutes > 0 else minutes + 24 * 60
-
-
-def explain(code: str) -> str:
-    if code == "Inwerk":
-        return PARTS["I"]
-    return " → ".join(PARTS.get(c, c) for c in code)
 
 
 def fmt_date(d: date) -> str:

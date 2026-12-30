@@ -30,14 +30,12 @@ def test_seed_is_once_and_remove_only_touches_demo(people):
         ).first()
     s_client.post(f"/listings/{lid}/react")
     _, a = admin_client()
-    assert "Demo-data verwijderen" in a.get("/beheer").text
     a.post("/beheer/demo/remove")
     assert _count(Listing) == 0
     with SessionLocal() as s:
         names = set(s.scalars(select(User.name)))
     assert {"Sanne de Vries", "Daan Bakker", "Noor Smit", "Ad Min"} == names  # real ones stay
     assert any("weggehaald" in t for t in notifications_for(sanne))
-    assert "Demo-data verwijderen" not in a.get("/beheer").text
 
 
 def test_seed_demo_script_runs():

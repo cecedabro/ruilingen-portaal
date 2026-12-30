@@ -143,7 +143,8 @@ def test_preferences_and_start_page(people):
         assert (u.keep_deals_days, u.keep_read_days, u.start_page) == (None, 1, "mijn")
     assert s.get("/", follow_redirects=False).headers["location"] == "/mijn"
     page = s.get("/account").text
-    assert "Voorkeuren" in page and "<title>Profiel" in page
+    assert "Weergave" in page and "<title>Profiel" in page
+    assert "Donker</span>, op dit apparaat" in page  # each line shows its value
 
     bad = s.post("/account/voorkeuren", data={"keep_deals": "99"}).text
     assert "Kies een van de opties" in bad

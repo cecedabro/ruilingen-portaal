@@ -26,7 +26,8 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import Kind, Listing, Notification
-from app.services import board
+from app.services import board, shift_types
+from app.shifts import ShiftTypes
 
 KEEP_SECONDS = 2.0
 BELL_SECONDS = 0.8
@@ -48,8 +49,9 @@ def take(db: Session, kind: Kind, now: datetime, *, by_start_time: bool = False)
     """The board as it is right now."""
     at = int(time.time() * 1000)  # before the query: everything committed by then is in it
     listings = board.open_listings(db, kind, now)
+    types = shift_types.load(db)
     places = board.places(listings, now, by_start_time=by_start_time)
-    return Snapshot(at, listings, places, {p.key: _stamp(p.listing, p.rank) for p in places})
+    return Snapshot(at, listings, places, {p.key: _stamp(p.listing, p.rank, types) for p in places})
 
 
 def recent(db: Session, kind: Kind, now: datetime, *, by_start_time: bool = False) -> Snapshot:
@@ -138,7 +140,10 @@ def forget() -> None:
     _latest.clear()
 
 
-def _stamp(listing: Listing, rank: int) -> str:
-    """Changes whenever the card looks different to someone. A listing itself is never edited."""
+def _stamp(listing: Listing, rank: int, types: ShiftTypes) -> str:
+    """Changes whenever the card looks different to someone. A listing itself is never edited,
+    except that "alle diensten" follows the list of types on Beheer."""
     reactions = ",".join(str(r.id) for r in listing.pending_reactions)
-    return f"{zlib.crc32(f'{rank}|{reactions}|{listing.user.name}'.encode()):x}"
+    wanted = f"{listing.wanted_types}|{listing.want_types}|{types}"
+    text = f"{rank}|{reactions}|{listing.user.name}|{wanted}"
+    return f"{zlib.crc32(text.encode()):x}"

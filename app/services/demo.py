@@ -2,7 +2,7 @@
 
 The demo accounts are remembered in `app_settings` ("demo_user_ids"), so removing them later
 deletes exactly those accounts and everything of theirs, never a real colleague. Remove it
-from Beheer ("Demo-data verwijderen") or with `python -m app.cli demo-remove`.
+with `python -m app.cli demo-remove`.
 """
 
 import random
