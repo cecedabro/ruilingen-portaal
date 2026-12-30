@@ -5,7 +5,7 @@
 <form class="filter" method="get" action="{{ path }}" data-autosubmit>
   <details {% if flt.active or by_start_time %}open{% endif %}>
     <summary>
-      <span>Filter{% if flt.active %} <b class="count" data-live-count>{{ items | length }} van {{ total }}</b>{% endif %}</span>
+      <span>Filter{% if flt.active %} <b class="count" data-live-count>{{ shown }} van {{ total }}</b>{% endif %}</span>
       {% if flt.active %}<a class="linkish" href="{{ path }}">Wissen</a>{% endif %}
     </summary>
     <fieldset class="daypick">

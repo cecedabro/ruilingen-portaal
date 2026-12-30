@@ -15,6 +15,12 @@ PARTS = {
 }
 SHIFT_TYPES = ["H", "HG", "GH", "G", "CGH", "CHG", "CH", "R", "PH", "PHG", "PGH", "Inwerk"]
 
+# Not everybody can work these, so they're always mentioned separately: "alle diensten" is every
+# other type, plus whichever of these were ticked as well.
+SPECIAL_TYPES = ["R", "Inwerk"]
+ORDINARY_TYPES = [t for t in SHIFT_TYPES if t not in SPECIAL_TYPES]
+ALL_ORDINARY = "alle"  # the "alle diensten" choice in a form
+
 # Part of the day, for when the exact time doesn't matter or isn't known yet.
 DAYPARTS = ["ochtend", "middag", "avond"]
 
@@ -25,6 +31,8 @@ _TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
 MAX_OVERNIGHT_HOURS = 12
 # Where a bare dagdeel (no times) starts, for sorting and for when it leaves the board.
 DAYPART_START = {"ochtend": "09:00", "middag": "13:00", "avond": "18:00"}
+# A shift that starts before this hour belongs to that dagdeel.
+DAYPART_UNTIL = {"ochtend": 12, "middag": 17, "avond": 24}
 
 DAYS = ["ma", "di", "wo", "do", "vr", "za", "zo"]
 DAYS_LONG = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
@@ -47,6 +55,21 @@ MONTHS_LONG = [
 
 def is_shift_type(code: str) -> bool:
     return code in SHIFT_TYPES
+
+
+def chosen_types(codes: list[str]) -> list[str]:
+    """The valid types in a form's choice, in the fixed order; "alle" = every ordinary one."""
+    chosen = set(codes) | (set(ORDINARY_TYPES) if ALL_ORDINARY in codes else set())
+    return [t for t in SHIFT_TYPES if t in chosen]
+
+
+def type_labels(codes: list[str]) -> tuple[list[str], str]:
+    """How a choice of types is shown: its labels, and what "alle diensten" leaves out.
+    (["H", "HG"], "") or (["alle diensten"], "behalve R en Inwerk")."""
+    if not set(ORDINARY_TYPES) <= set(codes):
+        return list(codes), ""
+    missing = [t for t in SPECIAL_TYPES if t not in codes]
+    return ["alle diensten"], f"behalve {' en '.join(missing)}" if missing else ""
 
 
 def is_time(value: str) -> bool:
@@ -132,8 +155,13 @@ class ShiftInfo:
         """The given dagdeel, or the one the start time falls in."""
         if self.start:
             hour = int(self.start[:2])
-            return "ochtend" if hour < 12 else "middag" if hour < 17 else "avond"
+            return next(part for part in DAYPARTS if hour < DAYPART_UNTIL[part])
         return self.daypart
+
+    @property
+    def parts_of_day(self) -> list[str]:
+        """The dagdelen it belongs to on a board: one, or all three for "hele dag"."""
+        return [self.part_of_day] if self.part_of_day else DAYPARTS
 
     @property
     def sort_key(self) -> str:

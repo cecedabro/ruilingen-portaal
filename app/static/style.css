@@ -102,6 +102,8 @@ header.top .wrap{padding-bottom:0}
    Line 1: day (most important) + time (smaller, same font) ··· type label.
    Line 2: #rank, who, vandaag/morgen, status ··· chevron. */
 .list{display:grid;gap:8px;margin-top:12px}
+.part{display:flex;align-items:baseline;gap:8px;margin:10px 2px 0;font-size:15px}
+.part:first-child{margin-top:0}
 .shift{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);
   scroll-margin-top:120px}
 .shift[open]{border-color:var(--accent-line)}
@@ -129,6 +131,8 @@ header.top .wrap{padding-bottom:0}
   border:1px solid var(--accent-line);border-radius:5px;padding:2px 4px}
 .swap-label{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:4px 8px;border-radius:999px;
   color:var(--swap-ink);border:1.5px solid var(--swap);background:var(--surface)}
+.without{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;
+  background:var(--warn-bg);color:var(--warn)}
 .chev{flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--muted);border-width:0 2px 2px 0;
   transform:rotate(-45deg);transition:transform .15s}
 .shift[open]>summary .chev{transform:rotate(45deg)}
@@ -218,6 +222,7 @@ input[type=radio]{accent-color:var(--accent)}
 /* chips: shift types and dagdelen */
 .typepick{display:flex;flex-wrap:wrap;gap:8px}
 .typepick label{cursor:pointer}
+.typepick:has([data-all-types]:checked) .ordinary{display:none}
 .typepick input{position:absolute;opacity:0;width:1px;height:1px}
 .typepick span{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border:1px solid var(--line);
   border-radius:999px;font-weight:600;font-size:14px;color:var(--ink-2);background:var(--surface)}

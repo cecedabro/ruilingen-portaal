@@ -33,7 +33,6 @@ def _filter(q) -> board.BoardFilter:
 def _card_context(db: Session, user: User, snapshot: live.Snapshot, here: str):
     """What the cards need besides the listings (templates/_cards.html)."""
     return dict(
-        ranks=snapshot.ranks,
         stamps=snapshot.stamps,
         halls=appdata.get_list(db, "halls"),
         workplaces=appdata.get_list(db, "workplaces"),
@@ -42,12 +41,18 @@ def _card_context(db: Session, user: User, snapshot: live.Snapshot, here: str):
     )
 
 
+def _count(items: list[board.Place]) -> int:
+    """Shifts, not places: a request for "hele dag" counts once."""
+    return len({place.listing.id for place in items})
+
+
 def _board(request: Request, db: Session, user: User, kind: Kind):
     settings = get_settings()
     now = settings.now()
     flt = _filter(request.query_params)
     by_start_time = request.query_params.get("volgorde") == "tijd"
     snapshot = live.take(db, kind, now, by_start_time=by_start_time)
+    items = flt.apply(snapshot.places)
     here = request.url.path + (f"?{request.url.query}" if request.url.query else "")
     return render(
         request,
@@ -56,7 +61,8 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         user=user,
         tab=kind.value,
         kind=kind,
-        items=flt.apply(snapshot.listings),
+        items=board.with_headings(items),
+        shown=_count(items),
         total=len(snapshot.listings),
         live_at=snapshot.at,
         flt=flt,
@@ -89,17 +95,21 @@ def live_bell(user=Depends(require_user), db=Depends(get_db)):
 @router.get("/live/{tab}")
 def live_board(request: Request, tab: str, user=Depends(require_user), db=Depends(get_db)):
     """For app.js on an open board with the same filters: which cards are on it now, in order,
-    as [id, stamp]. With ?kaarten=1,2,3 the HTML of those cards instead."""
+    as [key, stamp], headings included. With ?kaarten=1,2,3 the HTML of those cards instead."""
     kind = {"aangeboden": Kind.OFFER, "gezocht": Kind.WANTED}.get(tab)
     if kind is None:
         raise HTTPException(404)
     q = request.query_params
     by_start_time = q.get("volgorde") == "tijd"
     snapshot = live.recent(db, kind, get_settings().now(), by_start_time=by_start_time)
-    items = _filter(q).apply(snapshot.listings)
+    items = _filter(q).apply(snapshot.places)
+    rows = board.with_headings(items)
     if "kaarten" not in q:
-        cards = [[lst.id, snapshot.stamps[lst.id]] for lst in items]
-        return JSONResponse({"at": snapshot.at, "total": len(snapshot.listings), "cards": cards})
+        cards = [[row.key, snapshot.stamps.get(row.key, "")] for row in rows]
+        total = len(snapshot.listings)
+        return JSONResponse(
+            {"at": snapshot.at, "total": total, "shown": _count(items), "cards": cards}
+        )
     wanted = set(q["kaarten"].split(","))
     query = urlencode([(k, v) for k, v in q.multi_items() if k != "kaarten"])
     return templates.TemplateResponse(
@@ -107,7 +117,7 @@ def live_board(request: Request, tab: str, user=Depends(require_user), db=Depend
         "_cards.html",
         dict(
             user=user,
-            items=[lst for lst in items if str(lst.id) in wanted],
+            items=[row for row in rows if row.key in wanted],
             **_card_context(db, user, snapshot, f"/{tab}" + (f"?{query}" if query else "")),
         ),
     )

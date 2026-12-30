@@ -36,8 +36,8 @@ BELL_SECONDS = 0.8
 class Snapshot:
     at: int  # epoch milliseconds
     listings: list[Listing]  # loaded with user and reactions; shared between requests: read-only
-    ranks: dict[int, int]
-    stamps: dict[int, str]
+    places: list[board.Place]  # the same listings in the order of the board
+    stamps: dict[str, str]  # per Place.key
 
 
 _latest: dict[tuple[Kind, bool], Snapshot] = {}
@@ -47,9 +47,9 @@ _refreshing = threading.Lock()
 def take(db: Session, kind: Kind, now: datetime, *, by_start_time: bool = False) -> Snapshot:
     """The board as it is right now."""
     at = int(time.time() * 1000)  # before the query: everything committed by then is in it
-    listings = board.open_listings(db, kind, now, by_start_time=by_start_time)
-    ranks = board.posting_ranks(listings)
-    return Snapshot(at, listings, ranks, {lst.id: _stamp(lst, ranks[lst.id]) for lst in listings})
+    listings = board.open_listings(db, kind, now)
+    places = board.places(listings, now, by_start_time=by_start_time)
+    return Snapshot(at, listings, places, {p.key: _stamp(p.listing, p.rank) for p in places})
 
 
 def recent(db: Session, kind: Kind, now: datetime, *, by_start_time: bool = False) -> Snapshot:

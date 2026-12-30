@@ -23,7 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
-from app.shifts import ShiftInfo, fmt_date
+from app.shifts import ShiftInfo, fmt_date, type_labels
 
 # Inside `Listing` the name `date` is the column, so annotations there need another name.
 Day = date
@@ -209,7 +209,8 @@ class Listing(Base):
         elif self.want_to:
             parts.append(f"t/m {fmt_date(self.want_to)}")
         if self.want_types:
-            parts.append(", ".join(self.want_type_list))
+            labels, without = type_labels(self.want_type_list)
+            parts.append(", ".join(labels) + (f" ({without})" if without else ""))
         return " · ".join(parts)
 
     def wish_matches(self, shift: ShiftInfo) -> bool:
