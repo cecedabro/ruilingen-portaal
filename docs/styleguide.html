@@ -275,11 +275,16 @@ Hoi planning, Sanne en Daan ruilen…</pre>
     <div class="field"><label>Datum <span class="req" aria-hidden="true">*</span></label><input type="date" value="2026-10-15"></div>
     <fieldset class="field">
       <legend>Soort <span class="req" aria-hidden="true">*</span></legend>
-      <div class="typepick">
-        <label><input type="checkbox" data-all-types checked><span>Alle diensten</span></label>
-        <label class="ordinary"><input type="checkbox"><span>H</span></label>
-        <label><input type="checkbox"><span>R</span></label>
-        <label><input type="checkbox"><span>Inwerk</span></label>
+      <div class="types">
+        <label class="alltypes"><span>Alle diensten</span><input type="checkbox" data-all-types></label>
+        <div class="ordinary"><div class="typepick">
+          <label><input type="checkbox" checked><span>H</span></label>
+          <label><input type="checkbox"><span>HG</span></label>
+        </div></div>
+        <div class="typepick">
+          <label><input type="checkbox"><span>R</span></label>
+          <label><input type="checkbox"><span>Inwerk</span></label>
+        </div>
       </div>
       <div class="typepick">
         <label><input type="radio" name="code" value="H"><span>H</span></label>

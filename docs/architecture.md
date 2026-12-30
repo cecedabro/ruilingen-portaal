@@ -117,7 +117,7 @@ queue once its answer is sent; mail that goes out afterwards doesn't keep others
   - *instant navigation*: the four tabs are fetched in the background after a page loads
     (with an `X-Prefetch` header) and links swap `<body>` in place instead of reloading. A
     background fetch never uses up flash messages (`render()` checks the header), and
-    `/meldingen` is never prefetched because opening it marks notifications read;
+    `/meldingen` and `/help` are never prefetched because opening them changes something;
   - *live boards*: while Geven or Nemen is on screen it asks `/live/…` every 5 seconds which
     cards are on it ([id, stamp] pairs) and fetches only the new and changed ones. Everyone
     shares one snapshot per pod per 2 seconds (`services/live.py`), so many open phones cost
@@ -129,6 +129,11 @@ queue once its answer is sent; mail that goes out afterwards doesn't keep others
   - copy buttons, "are you sure?" dialogs, the theme button (light → dark → roze, cookie
     `theme`), the pill editor for zalen, werkplekken and soorten on Beheer.
   Without JavaScript everything still works with full page loads.
+- **Motion.** One system, at the end of `style.css`: `--t-press`, `--t`, `--t-page` and `--ease` for
+  everything. What you tap shrinks or tints (never the browser's grey box), a choice fades to its
+  colour, and pages move with view transitions: `app.js` sets `<html data-nav>` to `forward`,
+  `back`, `next`, `prev` or `fade`. A page load after a form cross-fades. "Reduce motion" leaves
+  only the fades.
 - **Styling.** All of it is in `static/style.css`: no inline styles (the CSP blocks them) and
   no hardcoded colours in rules. Design tokens (CSS variables) sit at the top. The dark and roze
   themes redefine the tokens under `[data-theme="dark"]` / `[data-theme="roze"]`. The server
