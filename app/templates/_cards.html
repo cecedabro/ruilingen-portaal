@@ -1,3 +1,5 @@
-{#- The cards of a board: the whole list (board.html) or only the changed ones (/live/…). -#}
+{#- The rows of a board, cards and "Zaterdag avond" headings: the whole list (board.html) or only
+    the changed ones (/live/…). -#}
 {% import "_macros.html" as m %}
-{% for l in items %}{{ m.shift(l, user, next=here, rank=ranks[l.id], stamp=stamps[l.id], halls=halls, workplaces=workplaces, my_offers=my_offers) }}{% endfor %}
+{% for row in items %}{% if row.listing %}{{ m.shift(row.listing, user, next=here, rank=row.rank, key=row.key, stamp=stamps[row.key], halls=halls, workplaces=workplaces, my_offers=my_offers) }}
+{% else %}{{ m.part_heading(row) }}{% endif %}{% endfor %}

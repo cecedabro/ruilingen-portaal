@@ -11,6 +11,15 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 
 ## Unreleased
 
+- **The boards are ordered per dagdeel**: headings like "Zaterdag avond", each with its own #1,
+  #2, … Shifts already on the board get new numbers. A request for the whole day is listed under
+  every dagdeel, with its place in each.
+- **"Alle diensten"** is one button when you look for a shift (or say what you want back), shown
+  as one label. R and Inwerk are ticked separately and otherwise mentioned as "behalve R en
+  Inwerk".
+
+Schema change: none. New secret keys: none. Manifest changes: none.
+
 ## 0.18.0 (2026-12-29)
 
 - **Live boards:** Geven and Nemen update themselves while they're open. New shifts appear

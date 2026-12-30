@@ -456,7 +456,7 @@ function liveApply(list, state, html) {
   var empty = document.querySelector("[data-live-empty]");
   if (empty) empty.hidden = state.cards.length > 0;
   var count = document.querySelector("[data-live-count]");
-  if (count) count.textContent = state.cards.length + " van " + state.total;
+  if (count) count.textContent = state.shown + " van " + state.total;
   var tab = currentTab(), badge = tab && tab.querySelector("b");
   if (tab && !badge && state.total) badge = tab.appendChild(document.createElement("b"));
   if (badge) { badge.textContent = state.total; badge.hidden = !state.total; }

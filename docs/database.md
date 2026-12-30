@@ -67,11 +67,11 @@ Full column-level diagram: [erd.md](erd.md).
 | `want_from`, `want_to`, `want_types` | offer with a swap: what the poster would like back (all optional; a hint only, proposals outside it are allowed) |
 | `wanted_types` | wanted: acceptable types, comma separated (`H,HG,G`) |
 | `start`, `end` | offer: required `HH:MM` |
-| `daypart` | wanted: optional `ochtend` / `middag` / `avond` |
+| `daypart` | wanted: `ochtend` / `middag` / `avond`, empty = the whole day |
 | `hall`, `workplace` | offer: optional, chosen from the admin lists |
 | `note` | "opmerking", max 200 characters |
 | `status` | `open` → `taken` (owner confirmed a reaction) or `removed` |
-| `created_at` | posting time: decides the #1, #2 posting rank among the shifts of the same day |
+| `created_at` | posting time: decides the #1, #2 posting rank among the shifts of the same day and dagdeel |
 | `closed_at` | when it became taken/removed |
 | `mail_sent_at`, `mail_sent_by_id` | someone said "Verstuurd" for the planning mail |
 

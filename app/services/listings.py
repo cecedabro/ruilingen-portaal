@@ -43,6 +43,7 @@ from app.shifts import (
     DAYPARTS,
     MAX_OVERNIGHT_HOURS,
     ShiftInfo,
+    chosen_types,
     fmt_date,
     is_shift_type,
     is_time,
@@ -145,7 +146,7 @@ def _wish(mode: str, want_from: str, want_to: str, want_types: list[str]) -> dic
     start, end = _parse_day(want_from, "Van"), _parse_day(want_to, "Tot")
     if start and end and end < start:
         raise UserError("De einddatum van je wens ligt voor de begindatum.")
-    types = [t for t in dict.fromkeys(want_types) if is_shift_type(t)]
+    types = chosen_types(want_types)
     return {
         "mode": Mode(mode),
         "want_from": start,
@@ -207,7 +208,7 @@ def create_wanted(
 ) -> Listing:
     """Gezocht: `user` looks for a shift on `day`, of any of the given types."""
     _check_date(day, today)
-    codes = [c for c in dict.fromkeys(codes) if is_shift_type(c)]
+    codes = chosen_types(codes)
     if not codes:
         raise UserError("Kies minstens één soort dienst.")
     _check_capacity(db, user, today)
