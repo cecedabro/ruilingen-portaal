@@ -43,12 +43,12 @@ page or message sounds like the rest. Change this page first if a word should ch
 | **melding** | notificatie, bericht | an item under the bell |
 | **beheerder** | admin | someone with access to Beheer. "Beheer" is the page. |
 | **lid** / **collega** | gebruiker, user | lid in Beheer; collega everywhere else |
-| **link** | uitnodiging, code | invite links and login links. "Uitnodigingen" only as the Beheer table heading. |
+| **link** | uitnodiging, code | invite links and login links. "Uitnodigingen" only as the heading of the list on Beheer. |
 | **groepsapp** | de groep, WhatsApp | where colleagues get the link |
 | **apparaat** | device, toestel | phone, tablet or computer |
 | **Profiel** | Account, Instellingen | the page behind your name |
 | **proef** | pilot | what this app is, for now |
 | **e-mailadres** / **mail** | email, e-mail (as a verb) | the address / a message. "Mail me", "mails uitzetten". |
-| **soort** | type, code | the shift code field |
+| **soort** (plural **soorten**) | type, code | the shift code field. "Soorten diensten" is the page on Beheer. |
 | **dagdeel** | | ochtend / middag / avond |
 | **zaal** / **werkplek** | ruimte, positie | where the dienst is |

@@ -255,8 +255,6 @@ input[type=radio]{accent-color:var(--accent)}
 .form[data-kind="offer"] .only-wanted,.form[data-kind="wanted"] .only-offer{display:none}
 [data-source="own"] .only-typed,[data-source="typed"] .only-own{display:none}
 .form:has(input[name=mode][value=give]:checked) .only-trade{display:none}
-.form:has(input[name=role][value=admin]:checked) .only-member,
-.form:has(input[name=role][value=member]:checked) .only-admin{display:none}
 
 .check{display:flex;gap:10px;align-items:flex-start}
 .check input{margin-top:2px;width:auto}
@@ -332,21 +330,56 @@ input[type=radio]{accent-color:var(--accent)}
 form.wipe{margin-top:8px}
 .toolbar{display:flex;justify-content:flex-end;margin-top:8px}
 
-/* ---------------------------------------------------------------- beheer */
-.sechead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.sechead h2{margin-bottom:0}
-.tight{margin-top:4px}
-.lead{font-size:14px;color:var(--ink-2)}
-.howto{margin:0;padding:10px 14px 10px 30px;border-radius:var(--r-sm);background:var(--accent-soft);
-  color:var(--ink-2);font-size:13px;display:grid;gap:2px}
-.step{margin:10px 0 0;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
-  color:var(--tint-ink,var(--accent))}
-.zaal{display:grid;gap:10px;padding:14px;border:1px solid var(--accent-line);border-left:4px solid var(--accent);
-  border-radius:var(--r-sm);background:var(--surface)}
-.zaal.everywhere{background:var(--accent-soft);border-left-style:dashed}
-.zaal-head{display:flex;gap:12px;align-items:flex-end;justify-content:space-between}
-.zaal-lbl{margin:0;font-size:12px;font-weight:600;color:var(--muted);display:grid;gap:4px;flex:1;max-width:18rem}
-.zaal-name{font-weight:700;font-size:16px;width:100%;color:var(--ink)}
+/* ---------------------------------------------------------------- profiel and beheer
+   A group is a small title and one card with a line per setting. Every line shows its value;
+   it opens in place (<details>, chevron down) or goes to its own page (<a>, chevron right). */
+.pagehead{margin-top:16px}
+.pagehead h2{font-size:22px}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:4px 0 -12px;padding:0 8px 0 4px;color:var(--accent);
+  font-size:14px;font-weight:600;text-decoration:none}
+.back .chev{margin:0;border-color:currentColor;transform:rotate(135deg)}
+.group{margin-top:20px}
+.group>h3{margin:0 0 6px;padding:0 2px;font-size:13px;font-weight:700;color:var(--ink-2)}
+.group>.meta,.spaced{margin:6px 2px 0}
+.spaced{margin-top:20px}
+.rows{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.rows>*+*{border-top:1px solid var(--line)}
+.rows details{scroll-margin-top:120px}
+.row,.rows summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;color:inherit;
+  text-decoration:none;list-style:none}
+.rows summary::-webkit-details-marker{display:none}
+a.row:hover,.rows summary:hover{background:var(--surface-2)}
+a.row:focus-visible,.rows summary:focus-visible{outline-offset:-2px;border-radius:var(--r)}
+.what{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}
+.what b{font-weight:600}
+.what b .meta{font-weight:400}
+.rows summary .chev{transform:rotate(45deg)}
+.rows details[open]>summary .chev{transform:rotate(-135deg)}
+.rows details.danger>summary b{color:var(--bad)}
+.inside{display:grid;gap:12px;padding:4px 14px 16px}
+.rows>.inside{padding-top:14px}
+.choices{display:grid}
+.choices .check{min-height:44px;align-items:center}
+.choices .check input{margin:0;min-height:0}
+.rows .btn,.copyrow .btn,.rows .linkish,.search .btn,.savebar .btn,.mails .btn,.mails .linkish{min-height:44px}
+.linkrow{display:flex;align-items:center;gap:12px;padding:6px 14px;min-height:56px}
+.linkrow.dim{color:var(--muted)}
+.savebar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 14px}
+/* Saving a long form stays in sight, just above the tabs. */
+.savebar.sticky{position:sticky;bottom:calc(var(--tabbar) + 8px + env(safe-area-inset-bottom,0px));z-index:4;margin-top:16px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+@media (min-width:768px){ .savebar.sticky{bottom:12px} } /* the tabs are at the top there */
+.search{display:flex;gap:8px;margin-top:12px}
+.stack:has(input[name=role][value=admin]:checked) .only-member,
+.stack:has(input[name=role][value=member]:checked) .only-admin{display:none}
+/* Planningmail: a switch between the two mails. Browsers without :has() show both, with titles. */
+.mails h3{margin:0;font-size:15px}
+@supports selector(:has(*)){
+  .mails h3{display:none}
+  .mails:has(input[name=show][value=one]:checked) .mail-two,
+  .mails:has(input[name=show][value=two]:checked) .mail-one{display:none}
+}
+.zaal-name{margin-top:6px;font-weight:700;font-size:16px;color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{display:inline-flex;align-items:center;min-height:38px;padding:0 4px 0 13px;border:1px solid var(--accent-line);
   border-radius:999px;background:var(--accent-soft);color:var(--tint-ink,var(--accent))}
@@ -363,16 +396,7 @@ form.wipe{margin-top:8px}
   margin-top:8px}
 .js .nojs{display:none}
 
-.table{width:100%;border-collapse:collapse;font-size:14px}
-.table th,.table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-.table th{font-size:12px;color:var(--muted);font-weight:600}
-.table tr.dim td{color:var(--muted)}
-.table-wrap{overflow-x:auto}
-.members{list-style:none;margin:0;padding:0;display:grid}
-.members li{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
-.members li:last-child{border-bottom:0}
-.mhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.placeholders summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.placeholders summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--ink-2)}
 .placeholders dl{margin:8px 0 0;display:grid;gap:4px;font-size:13px}
 .placeholders dl div{display:flex;gap:8px}
 .placeholders dt{flex:none;min-width:96px}
@@ -420,6 +444,8 @@ header.top{view-transition-name:header}
 [data-theme="roze"] .shift[open],
 [data-theme="roze"] .shift.deal,
 [data-theme="roze"] .form,
+[data-theme="roze"] .rows,
+[data-theme="roze"] .savebar.sticky,
 [data-theme="roze"] .notif,
 [data-theme="roze"] .filter,
 [data-theme="roze"] details.filter{border-color:transparent}

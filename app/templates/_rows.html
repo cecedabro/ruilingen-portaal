@@ -1,0 +1,55 @@
+{#- The lines of Profiel and Beheer: a group is a small title and one card with a line per
+    setting. Every line shows its current value. A small setting opens in place (<details>), a
+    big one is a link to its own page. No JavaScript needed. -#}
+
+{# A line that opens in place; what's inside is the {% call %} body. #}
+{% macro line(title, value="", id="", open=false, kind="") -%}
+<details{% if id %} id="{{ id }}"{% endif %}{% if kind %} class="{{ kind }}"{% endif %}{% if open %} open{% endif %}>
+  <summary><span class="what"><b>{{ title }}</b><span class="meta">{{ value }}</span></span><span class="chev" aria-hidden="true"></span></summary>
+  <div class="inside">{{ caller() }}</div>
+</details>
+{%- endmacro %}
+
+{# A line that goes to a page of its own. #}
+{% macro link_line(title, value, href) -%}
+<a class="row" href="{{ href }}"><span class="what"><b>{{ title }}</b><span class="meta">{{ value }}</span></span><span class="chev" aria-hidden="true"></span></a>
+{%- endmacro %}
+
+{# One choice out of a few: the line shows the chosen one. `options` is {value: label}. #}
+{% macro choice_line(title, name, options, chosen, value, note="") -%}
+{% call line(title, value) %}
+  <div class="choices" role="radiogroup" aria-label="{{ title }}">
+    {% for v, label in options.items() %}
+    <label class="check"><input type="radio" name="{{ name }}" value="{{ v }}" {% if chosen == v %}checked{% endif %}><span>{{ label }}</span></label>
+    {% endfor %}
+  </div>
+  {% if note %}<p class="meta">{{ note }}</p>{% endif %}
+{% endcall %}
+{%- endmacro %}
+
+{# The top of a Beheer page. #}
+{% macro beheer_head(title) -%}
+<a class="back" href="/beheer"><span class="chev" aria-hidden="true"></span>Beheer</a>
+<div class="pagehead"><h2>{{ title }}</h2></div>
+{%- endmacro %}
+
+{# A link to copy. The button appears with JavaScript; without it the text can be selected. #}
+{% macro copy_link(id, url, label) -%}
+<div class="copyrow">
+  <input id="{{ id }}" value="{{ url }}" readonly aria-label="{{ label }}">
+  <button class="btn" type="button" data-copy="{{ id }}" hidden>Kopiëren</button>
+</div>
+{%- endmacro %}
+
+{% macro member_count(members, admins) -%}
+{{ members }} {{ "lid" if members == 1 else "leden" }}, {{ admins }} {{ "beheerder" if admins == 1 else "beheerders" }}
+{%- endmacro %}
+
+{# A list of names as pills: each a text field, plus a dashed one to add. app.js makes × and
+   Enter work; without it an emptied field is dropped on save. #}
+{% macro chips(name, values, what, maxlength=60, where="") -%}
+<div class="chips">
+  {%- for value in values %}<span class="chip"><input name="{{ name }}" value="{{ value }}" maxlength="{{ maxlength }}" size="{{ [value | length + 1, 4] | max }}" aria-label="{{ what }}"><button type="button" class="chip-x" aria-label="{{ value }} weghalen" hidden>×</button></span>{% endfor %}
+  <input class="chip-new" name="{{ name }}" maxlength="{{ maxlength }}" placeholder="+ {{ what }}" aria-label="{{ what }} toevoegen{{ where }}">
+</div>
+{%- endmacro %}

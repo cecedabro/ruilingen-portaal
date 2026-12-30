@@ -447,7 +447,7 @@ def test_inwerk_is_a_shift_type(people):
     _, d = people["daan"]
     offer(d, 2, "Inwerk", note="inwerk")
     _, s_client = people["sanne"]
-    assert shown(s_client, "?soort=I") == {"inwerk"}
+    assert shown(s_client, "?soort=Inwerk") == {"inwerk"}
     assert ">Inwerk<" in s_client.get("/aangeboden").text
 
 

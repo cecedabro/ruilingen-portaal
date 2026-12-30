@@ -17,6 +17,14 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **"Alle diensten"** is one button when you look for a shift (or say what you want back), shown
   as one label. R and Inwerk are ticked separately and otherwise mentioned as "behalve R en
   Inwerk".
+- **Beheer** is an overview with a page each for Leden (with search), Uitnodigen, Planningmail,
+  Soorten diensten and Zalen en tijden. A new login link shows inside that member's own line.
+- **Beheerders edit the types of shift** (Soorten diensten): the ordinary ones, and the ones
+  "Alle diensten" leaves out. Shifts already on the board keep their type; open posts for "alle
+  diensten" follow the new list.
+- **Profiel** is one page of lines that show their current setting and open in place. Mail about
+  reactions has its own on/off button, so saving your name no longer touches it.
+- The demo data button is gone from Beheer; `python -m app.cli demo-remove` still does it.
 
 Schema change: none. New secret keys: none. Manifest changes: none.
 

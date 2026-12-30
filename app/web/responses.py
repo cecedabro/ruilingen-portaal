@@ -22,15 +22,9 @@ from app.shifts import (
     DAYS,
     DAYS_LONG,
     MONTHS,
-    ORDINARY_TYPES,
-    PARTS,
-    SHIFT_TYPES,
-    SPECIAL_TYPES,
-    explain,
     fmt_date,
     fmt_date_long,
     fmt_stamp,
-    type_labels,
 )
 
 APP_DIR = Path(__file__).resolve().parent.parent
@@ -59,14 +53,8 @@ def _today_iso() -> str:
 
 
 templates.env.globals.update(
-    PARTS=PARTS,
-    SHIFT_TYPES=SHIFT_TYPES,
-    ORDINARY_TYPES=ORDINARY_TYPES,
-    SPECIAL_TYPES=SPECIAL_TYPES,
     DAYS_LONG=DAYS_LONG,
-    type_labels=type_labels,
     DAYPARTS=DAYPARTS,
-    explain=explain,
     fmt_date=fmt_date,
     fmt_date_long=fmt_date_long,
     stamp=_stamp,

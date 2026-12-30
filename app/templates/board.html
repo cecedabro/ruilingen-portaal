@@ -23,7 +23,7 @@
       {% endfor %}
     </fieldset>
     <div class="fgrid">
-      <label>Soort<select name="soort"><option value="">Alle</option>{% for k in ["H", "G", "C", "P", "R", "I"] %}<option value="{{ k }}" {% if flt.soort == k %}selected{% endif %}>{{ k }} · {{ PARTS[k].split(" ")[0] }}</option>{% endfor %}</select></label>
+      <label>Soort<select name="soort"><option value="">Alle</option>{% for k, label in shift_types.filters.items() %}<option value="{{ k }}" {% if flt.soort == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
       <label>Dagdeel<select name="dagdeel"><option value="">Hele dag</option>{% for p in DAYPARTS %}<option {% if flt.dagdeel == p %}selected{% endif %}>{{ p }}</option>{% endfor %}</select></label>
       <label>Vanaf<input type="time" name="vanaf" value="{{ flt.vanaf }}"></label>
       <label>Zaal<select name="zaal"><option value="">Alle</option>{% for h in halls %}<option {% if flt.zaal | lower == h | lower %}selected{% endif %}>{{ h }}</option>{% endfor %}</select></label>

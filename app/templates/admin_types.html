@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_rows.html" import beheer_head, chips %}
+{% block title %}Soorten diensten · {{ settings.app_name }}{% endblock %}
+{% block content %}
+{{ beheer_head("Soorten diensten") }}
+
+<form method="post" action="/beheer/soorten" data-venue>
+  <section class="group">
+    <h3>Gewone soorten</h3>
+    <div class="rows"><div class="inside">{{ chips("ordinary", ordinary, "Soort", 8) }}</div></div>
+    <p class="meta">Wie bij Plaatsen "Alle diensten" kiest, bedoelt al deze soorten. Tik op een naam om te wijzigen en op × om weg te halen. Typ in het stippelvak om iets toe te voegen.<span class="nojs"> Zonder JavaScript haal je iets weg door de naam leeg te maken.</span></p>
+  </section>
+
+  <section class="group">
+    <h3>Apart genoemd</h3>
+    <div class="rows"><div class="inside">{{ chips("special", special, "Soort", 8) }}</div></div>
+    <p class="meta">Niet iedereen kan deze werken. Ze horen niet bij "Alle diensten" en staan er los naast.</p>
+  </section>
+
+  <p class="meta spaced">Diensten die al op het bord staan houden hun naam.</p>
+  <div class="savebar sticky">
+    <button class="btn primary" type="submit">Opslaan</button>
+    <span class="meta" data-dirty hidden>Niet opgeslagen</span>
+  </div>
+</form>
+{% endblock %}

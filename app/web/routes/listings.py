@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import Kind, User
-from app.services import appdata, listings
+from app.services import appdata, listings, shift_types
 from app.services.errors import UserError
 from app.services.transaction import run_write
 from app.shifts import DAYPARTS
@@ -36,6 +36,7 @@ def _post_page(request: Request, db: Session, user: User, kind: Kind, form: dict
         kind=kind,
         today=_today(),
         form=form,
+        shift_types=shift_types.load(db),
         halls=appdata.get_list(db, "halls"),
         workplaces=appdata.get_list(db, "workplaces"),
         daypart_times=appdata.daypart_times(db),

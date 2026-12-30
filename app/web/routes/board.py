@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import Kind, Notification, User, utcnow
-from app.services import appdata, board, housekeeping, listings, live, planning
+from app.services import appdata, board, housekeeping, listings, live, planning, shift_types
 from app.services.listings import Deal
 from app.web.responses import flash, redirect, render, templates
 from app.web.session import require_user
@@ -19,8 +19,9 @@ from app.web.session import require_user
 router = APIRouter()
 
 
-def _filter(q) -> board.BoardFilter:
+def _filter(db: Session, q) -> board.BoardFilter:
     return board.BoardFilter.parse(
+        shift_types.load(db),
         q.get("soort", ""),
         q.get("dagdeel", ""),
         q.get("zaal", ""),
@@ -34,6 +35,7 @@ def _card_context(db: Session, user: User, snapshot: live.Snapshot, here: str):
     """What the cards need besides the listings (templates/_cards.html)."""
     return dict(
         stamps=snapshot.stamps,
+        shift_types=shift_types.load(db),
         halls=appdata.get_list(db, "halls"),
         workplaces=appdata.get_list(db, "workplaces"),
         my_offers=board.my_open_offers(db, user, get_settings().now()),
@@ -49,7 +51,7 @@ def _count(items: list[board.Place]) -> int:
 def _board(request: Request, db: Session, user: User, kind: Kind):
     settings = get_settings()
     now = settings.now()
-    flt = _filter(request.query_params)
+    flt = _filter(db, request.query_params)
     by_start_time = request.query_params.get("volgorde") == "tijd"
     snapshot = live.take(db, kind, now, by_start_time=by_start_time)
     items = flt.apply(snapshot.places)
@@ -102,7 +104,7 @@ def live_board(request: Request, tab: str, user=Depends(require_user), db=Depend
     q = request.query_params
     by_start_time = q.get("volgorde") == "tijd"
     snapshot = live.recent(db, kind, get_settings().now(), by_start_time=by_start_time)
-    items = _filter(q).apply(snapshot.places)
+    items = _filter(db, q).apply(snapshot.places)
     rows = board.with_headings(items)
     if "kaarten" not in q:
         cards = [[row.key, snapshot.stamps.get(row.key, "")] for row in rows]
@@ -142,6 +144,7 @@ def mine(request: Request, user=Depends(require_user), db=Depends(get_db)):
         user=user,
         tab="mijn",
         items=items,
+        shift_types=shift_types.load(db),
         undo=listings.can_undo_remove(db, user, undo_id, now) if undo_id else None,
         my_offers=board.my_open_offers(db, user, now),
     )

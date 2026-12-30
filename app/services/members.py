@@ -1,5 +1,7 @@
 """Members: names, the admin role, and deleting accounts."""
 
+import unicodedata
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer
 
@@ -27,12 +29,27 @@ def check_name(db: Session, name: str, exclude_id: int | None = None) -> str:
     return name
 
 
-def save_profile(db: Session, user: User, name: str, email_notifications: bool) -> None:
-    """Name and mail preference from Profiel (through `run_write`, like joining: the name
-    check and the rename can't be split by someone else taking the name)."""
+def rename(db: Session, user: User, name: str) -> None:
+    """A new name from Profiel (through `run_write`, like joining: the name check and the rename
+    can't be split by someone else taking the name)."""
     user.name = check_name(db, name, exclude_id=user.id)
-    if user.email:  # the checkbox is only shown when there is an address
-        user.email_notifications = email_notifications
+
+
+def _fold(text: str) -> str:
+    """For searching: no capitals, no accents ("Zoë" is found with "zoe")."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).casefold()
+
+
+def search(found: list[tuple[User, bool]], query: str) -> list[tuple[User, bool]]:
+    """The members (from `all_members`) with every typed word somewhere in their name."""
+    words = _fold(query).split()
+    return [row for row in found if all(word in _fold(row[0].name) for word in words)]
+
+
+def counts(db: Session) -> tuple[int, int]:
+    """(members, of whom beheerder)."""
+    return db.scalar(select(func.count(User.id))), _admin_count(db)
 
 
 def all_members(db: Session) -> list[tuple[User, bool]]:

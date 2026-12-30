@@ -28,7 +28,9 @@ from tests.helpers import (
 
 def test_members_cannot_use_beheer(people):
     _, s_client = people["sanne"]
-    assert s_client.get("/beheer").status_code == 403
+    for page in ("", "/leden", "/uitnodigen", "/mail", "/soorten", "/zalen"):
+        assert s_client.get("/beheer" + page).status_code == 403
+        assert TestClient(app).get("/beheer" + page, follow_redirects=False).status_code != 200
     assert s_client.post("/beheer/links", data={"role": "admin"}).status_code == 403
 
 
@@ -99,7 +101,7 @@ def test_admin_edits_zalen_werkplekken_and_times(people):
     _, s_client = people["sanne"]
     _, a = admin_client()
     r = _venue(a)
-    assert "Zalen en werkplekken opgeslagen" in r.text
+    assert "Zalen, werkplekken en tijden opgeslagen" in r.text
     with SessionLocal() as db:
         assert appdata.get_list(db, "halls") == ["Grote Zaal", "Kleine Zaal"]  # blank one dropped
         assert appdata.get_value(db, "workplaces") == (
@@ -114,7 +116,7 @@ def test_admin_edits_zalen_werkplekken_and_times(people):
 def test_beheer_shows_werkplekken_as_pills_and_saving_again_changes_nothing():
     _, a = admin_client()
     _venue(a)
-    page = a.get("/beheer").text
+    page = a.get("/beheer/zalen").text
     assert 'class="chip"' in page
     assert 'name="places_1" value="Bach"' in page and 'name="places_1" value="Bordes"' in page
     assert 'name="places_2" value="Felix"' in page and 'name="places_all" value="Overig"' in page
@@ -174,12 +176,12 @@ def test_old_invite_links_can_be_cleared():
         by_label["Verlopen"].expires_at = utcnow() - timedelta(minutes=1)
         by_label["Vol"].uses = 1
         s.commit()
-    page = a.get("/beheer").text
+    page = a.get("/beheer/uitnodigen").text
     assert "Oude links wissen (3)" in page
 
     r = a.post("/beheer/links/opruimen", follow_redirects=True)
     assert "3 oude links gewist" in r.text
-    page = a.get("/beheer").text
+    page = a.get("/beheer/uitnodigen").text
     assert "Oude links wissen" not in page and "Blijft" in page and "Ingetrokken" not in page
     with SessionLocal() as s:
         assert {lk.label for lk in s.scalars(select(InviteLink))} >= {"Blijft"}
@@ -195,9 +197,9 @@ def test_member_list_says_whether_there_is_an_email_but_not_which():
         s.add(User(name="Daan Bakker"))
         s.commit()
     _, a = admin_client()
-    listed = a.get("/beheer").text.split('class="members"')[1].split("</ul>")[0]
-    lotte = listed.split("<b>Lotte Visser</b>")[1].split("</li>")[0]
-    daan = listed.split("<b>Daan Bakker</b>")[1].split("</li>")[0]
+    listed = a.get("/beheer/leden").text.split('id="leden"')[1].split("</section>")[0]
+    lotte = listed.split("<b>Lotte Visser</b>")[1].split("</details>")[0]
+    daan = listed.split("<b>Daan Bakker</b>")[1].split("</details>")[0]
     assert "e-mail ingesteld" in lotte and "geen e-mail" in daan
     assert "@" not in listed
 
@@ -231,3 +233,46 @@ def test_admin_opening_a_members_login_link_does_not_see_the_address():
     page = a.get("/account").text
     assert "Lotte Visser" in page and "l•••@v•••.nl" in page
     assert "lotte.visser@voorbeeld.nl" not in page
+
+
+def test_the_overview_links_to_every_part_and_shows_where_it_stands(people):
+    _, a = admin_client()
+    _venue(a)
+    new_link(a, label="Nieuwe lichting", role="member", max_uses="", valid_days="")
+    page = a.get("/beheer").text
+    for part in ("leden", "uitnodigen", "mail", "soorten", "zalen"):
+        assert f'href="/beheer/{part}"' in page
+        assert a.get(f"/beheer/{part}").status_code == 200
+    assert "4 leden, 1 beheerder" in page
+    assert "1 link werkt nog" in page
+    assert "2 zalen, 4 werkplekken" in page  # Bordes is in both zalen and counts once
+    assert 'id="mainlink"' in page
+
+
+def test_searching_members_ignores_capitals_and_accents():
+    for name in ("Zoë Willems", "Daan Bakker", "Daan Smit"):
+        make_user(name)
+    _, a = admin_client()
+
+    def found(q):
+        page = a.get("/beheer/leden", params={"q": q}).text
+        return [n for n in ("Zoë Willems", "Daan Bakker", "Daan Smit") if f"<b>{n}</b>" in page]
+
+    assert found("zoe") == ["Zoë Willems"]
+    assert found("DAAN") == ["Daan Bakker", "Daan Smit"]
+    assert found("smit daan") == ["Daan Smit"]
+    assert len(found("")) == 3
+    page = a.get("/beheer/leden", params={"q": "<b>x"}).text
+    assert "Niemand gevonden" in page and "<b>x" not in page
+
+
+def test_a_login_link_shows_once_inside_the_members_own_line():
+    lotte = make_user("Lotte Visser")
+    _, a = admin_client()
+    r = a.post(f"/beheer/users/{lotte.id}/link", follow_redirects=False)
+    assert r.headers["location"] == f"/beheer/leden#lid-{lotte.id}"
+    assert "userlink" not in a.get("/beheer").text  # another page doesn't use it up
+    page = a.get("/beheer/leden").text
+    row = page.split(f'<details id="lid-{lotte.id}" open>')[1].split("</details>")[0]
+    assert 'id="userlink"' in row
+    assert "userlink" not in a.get("/beheer/leden").text

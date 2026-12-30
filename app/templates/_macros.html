@@ -2,7 +2,8 @@
 
     A shift is a <details> element: the summary (two lines: day + time + type, then who and
     status) is all you see in the list; tapping it opens the details and the actions. No
-    JavaScript needed. `open` starts it expanded (e.g. your own shift with reactions). -#}
+    JavaScript needed. `open` starts it expanded (e.g. your own shift with reactions).
+    Import it "with context": the macros use the page's `shift_types`. -#}
 
 {# Shift type as one label, like the rostering system: "HG", not coloured letters. #}
 {% macro code(c) -%}<span class="label">{{ c }}</span>{%- endmacro %}
@@ -22,18 +23,18 @@
 
 {# The type labels of a choice: "H" "HG", or "alle diensten" "behalve R en Inwerk". #}
 {% macro codes_labels(codes) -%}
-{%- set labels, without = type_labels(codes) -%}
+{%- set labels, without = shift_types.labels(codes) -%}
 {%- for c in labels %}{{ code(c) }}{% endfor -%}
 {%- if without %}<span class="without">{{ without }}</span>{% endif -%}
 {%- endmacro %}
 
 {# Tick boxes for several types. "Alle diensten" hides the ordinary ones (style.css); R and Inwerk
-   stay, since not everybody can work those. #}
+   stay, since not everybody can work those (Beheer decides which). #}
 {% macro types_picker(name, chosen) -%}
 <div class="typepick">
   <label><input type="checkbox" name="{{ name }}" value="alle" data-all-types {% if "alle" in chosen %}checked{% endif %}><span>Alle diensten</span></label>
-  {% for t in ORDINARY_TYPES %}<label class="ordinary"><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
-  {% for t in SPECIAL_TYPES %}<label><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
+  {% for t in shift_types.ordinary %}<label class="ordinary"><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
+  {% for t in shift_types.special %}<label><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
 </div>
 {%- endmacro %}
 
@@ -91,7 +92,7 @@
         <select id="ot{{ key }}" name="offer_type">
           {% set first = l.wanted_type_list if l.kind == "wanted" else l.want_type_list %}
           {% for t in first %}<option>{{ t }}</option>{% endfor %}
-          {% for t in SHIFT_TYPES if t not in first %}<option>{{ t }}</option>{% endfor %}
+          {% for t in shift_types.all if t not in first %}<option>{{ t }}</option>{% endfor %}
         </select></div>
       <div class="grid2">
         <div class="field"><label for="os{{ key }}">Begin</label><input type="time" id="os{{ key }}" name="offer_start" required></div>
@@ -136,7 +137,7 @@
   <div class="more">
     {{ facts(l.info, l.note) }}
     {% if l.is_swap %}
-    <div class="want"><b>Te ruil voor:</b> {{ l.want_text or "maakt niet uit" }}</div>
+    <div class="want"><b>Te ruil voor:</b> {{ l.want_text(shift_types) or "maakt niet uit" }}</div>
     {% endif %}
 
     {% if not (mine and extra) %}
