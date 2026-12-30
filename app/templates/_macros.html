@@ -16,11 +16,6 @@
 {%- if info.start %}{{ info.start }} – {{ info.end }}{% if info.overnight %}<sup class="plus1" title="tot de volgende dag">+1</sup>{% endif %}{% else %}{{ info.daypart or "hele dag" }}{% endif -%}
 {%- endmacro %}
 
-{# "Zaterdag avond  2 jan": above the shifts of one dagdeel on a board. #}
-{% macro part_heading(row) -%}
-<h2 class="part" id="l{{ row.key }}" data-stamp="">{{ DAYS_LONG[row.day.weekday()] | capitalize }} {{ row.part }}<span class="meta">{{ fmt_date(row.day).split(" ", 1)[1] }}</span></h2>
-{%- endmacro %}
-
 {# The type labels of a choice: "H" "HG", or "alle diensten" "behalve R en Inwerk". #}
 {% macro codes_labels(codes) -%}
 {%- set labels, without = shift_types.labels(codes) -%}
@@ -130,7 +125,7 @@
     {{ headline(l.info, [l.shift_type] if l.kind == "offer" else l.wanted_type_list, l.mode if l.is_swap else "") }}
     <div class="line2">
       <span class="who">
-        {% if rank %}<span class="rank" title="{{ rank }}e geplaatst voor dit dagdeel">#{{ rank }}</span>{% endif %}
+        {% if rank %}<span class="rank" title="{{ rank }}e geplaatst voor deze dag">#{{ rank }}</span>{% endif %}
         <span>{{ "Jij" if mine else l.user.name }}</span>
         {% if mine %}<span class="status {{ 'wait' if n else 'idle' }}">{{ n }} {{ noun if n == 1 else nouns }}</span>
         {% elif mine_r %}<span class="status wait">gereageerd</span>

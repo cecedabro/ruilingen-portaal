@@ -198,9 +198,8 @@ There are no passwords. Ways in:
 Colleagues care about order, so it's made unambiguous and enforced by the database:
 
 - **Posting rank (#1, #2, …)** on the boards is the order of `listings.created_at` among the
-  shifts of the same day and dagdeel ("zaterdag avond"; the default order there, "Op starttijd"
-  is the option), computed before filtering (`board.places`), so a filter never renumbers. A
-  request for "hele dag" has a card, with its own number, under each dagdeel.
+  shifts of the same day (and the default order within a day; "Op starttijd" is the option),
+  computed before filtering (`board.places`), so a filter never renumbers.
 - **Reactions** are ordered by `(created_at, id)`; the owner sees them as #1, #2, … but may
   pick any of them.
 - **One reaction per person per listing** is a partial unique index (`uq_reaction_pending`,

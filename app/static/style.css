@@ -103,8 +103,6 @@ header.top .wrap{padding-bottom:0}
    Line 1: day (most important) + time (smaller, same font) ··· type label.
    Line 2: #rank, who, vandaag/morgen, status ··· chevron. */
 .list{display:grid;gap:8px;margin-top:12px}
-.part{display:flex;align-items:baseline;gap:8px;margin:10px 2px 0;font-size:15px}
-.part:first-child{margin-top:0}
 .shift{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);
   scroll-margin-top:120px}
 .shift[open]{border-color:var(--accent-line)}

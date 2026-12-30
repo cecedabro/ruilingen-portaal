@@ -26,9 +26,9 @@ def two():
 
 
 def cards(client, query=""):
-    """The cards on a live board by listing id, without the "Zaterdag avond" headings."""
+    """The cards on a live board by listing id."""
     rows = client.get(f"/live/aangeboden{query}").json()["cards"]
-    return {int(key): stamp for key, stamp in rows if not key.startswith("kop-")}
+    return {int(key): stamp for key, stamp in rows}
 
 
 def test_a_new_shift_and_a_reaction_reach_someone_elses_open_board(always_fresh, two):
@@ -59,20 +59,6 @@ def test_page_and_live_agree_on_the_stamps_so_nothing_is_fetched_twice(always_fr
     page = sam.get("/aangeboden").text
     on_page = re.findall(r'id="l(\d+)" data-stamp="(\w+)"', page)
     assert {int(i): stamp for i, stamp in on_page} == cards(sam)
-
-
-def test_headings_come_and_go_with_their_shifts(always_fresh, two):
-    noor, sam = two
-    offer(noor, 3, "HG", start="18:00")
-    offer(noor, 3, "HG", start="13:00", end="17:00")
-    state = sam.get("/live/aangeboden").json()
-    keys = [key for key, _ in state["cards"]]
-    assert [k.split("-")[-1] if "kop" in k else k for k in keys] == ["middag", "2", "avond", "1"]
-    assert (state["shown"], state["total"]) == (2, 2)
-    html = sam.get(f"/live/aangeboden?kaarten={keys[0]}").text
-    assert f'id="l{keys[0]}"' in html and 'id="l2"' not in html
-    noor.post("/listings/2/remove")
-    assert keys[0] not in dict(sam.get("/live/aangeboden").json()["cards"])
 
 
 def test_live_uses_the_filters_of_the_page_and_returns_to_it(always_fresh, two):

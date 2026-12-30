@@ -15,7 +15,7 @@ minutes, with made-up colleagues and shifts. Nothing you do there touches the re
 ## What it does
 
 - **Geven / Nemen:** two boards, one for shifts given away and one for shifts people are looking
-  for. Each shift shows who posted first for that part of the day (#1, #2, …). You can filter by type, day,
+  for. Each shift shows who posted first for that day (#1, #2, …). You can filter by type, day,
   dagdeel, zaal and whether it's still free.
 - **Give away or swap:** a shift can be given away, swapped ("ruil": you say what you'd like back
   and others offer one of their shifts), or both.
