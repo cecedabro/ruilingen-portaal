@@ -33,13 +33,18 @@ templates.env.filters["mask_email"] = logins.mask_email
 
 
 def static_version() -> str:
-    """Hash of all static files. Asset URLs carry it (?v=...), so they can be cached forever
-    and a deploy still reaches every browser immediately."""
+    """Hash of all static files. Asset URLs carry it (/assets/<hash>/style.css, or ?v=<hash>), so
+    they can be cached forever and a deploy still reaches every browser immediately."""
     digest = hashlib.sha256()
     for path in sorted((APP_DIR / "static").rglob("*")):
         if path.is_file():
             digest.update(path.read_bytes())
     return digest.hexdigest()[:10]
+
+
+def running_version() -> str:
+    """The version this pod serves (in development: of the files as they are now)."""
+    return static_version() if get_settings().dev_mode else templates.env.globals["static_v"]
 
 
 def _stamp(dt: datetime) -> str:

@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>{% block title %}{{ settings.app_name }}{% endblock %}</title>
 <link rel="icon" href="{{ favicon(settings, icon) }}" type="image/svg+xml">
-<link rel="stylesheet" href="/static/style.css?v={{ static_v }}">
-<script src="/static/app.js?v={{ static_v }}" defer></script>
+<link rel="stylesheet" href="/assets/{{ static_v }}/style.css">
+<script src="/assets/{{ static_v }}/app.js" defer></script>
 </head>
 <body>
 {% if settings.environment_label %}<div class="envbanner" role="note">{{ settings.environment_label }}</div>{% endif %}

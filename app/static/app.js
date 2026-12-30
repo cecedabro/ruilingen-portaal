@@ -3,6 +3,9 @@
 document.documentElement.classList.add("js");
 // iOS only shows :active (how everything looks under your finger, style.css) if somebody listens.
 document.addEventListener("touchstart", function () {}, { passive: true });
+// Which release this page came from (/assets/<version>/app.js). The server refuses a page to swap
+// in for any other one (409), so it's loaded in full: new HTML never ends up with old styling.
+var VERSION = (document.currentScript.src.match(/\/assets\/([^/]+)\//) || [])[1] || "";
 var EASE = "cubic-bezier(.32,.72,0,1)", T = 220; // as --ease and --t in style.css
 
 // ------------------------------------------------------------ per-page wiring (re-run after a swap)
@@ -88,6 +91,16 @@ function init(root) {
     }
     hall.addEventListener("change", filter);
     filter();
+  });
+  // "Alle diensten behalve R en Inwerk": what you tick yourself is no longer left out.
+  root.querySelectorAll("[data-special]").forEach(function (box) {
+    var label = box.closest(".types").querySelector("[data-without]");
+    box.addEventListener("change", function () {
+      var left = Array.from(box.querySelectorAll("input:not(:checked)")).map(function (i) { return i.value; });
+      var last = left.pop();
+      label.hidden = !last;
+      if (last) label.textContent = "behalve " + (left.length ? left.join(", ") + " en " : "") + last;
+    });
   });
   // Dagdeel on "Geven": fill in typical start/end times (still editable by hand).
   root.querySelectorAll("[data-daypart-fill]").forEach(function (box) {
@@ -314,7 +327,7 @@ function fetchPage(url, prefetch) {
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.promise;
   var promise = fetch(url, {
     credentials: "same-origin",
-    headers: prefetch ? { "X-Prefetch": "1" } : {},
+    headers: Object.assign({ "X-App-Version": VERSION }, prefetch ? { "X-Prefetch": "1" } : {}),
   }).then(function (r) {
     if (!r.ok || r.redirected || !(r.headers.get("content-type") || "").includes("text/html")) {
       throw new Error("not swappable");
@@ -470,7 +483,7 @@ function liveSoon(ms) {
 }
 
 function liveGet(url) {
-  return fetch(url, { credentials: "same-origin", redirect: "error" }).then(function (r) {
+  return fetch(url, { credentials: "same-origin", redirect: "error", headers: { "X-App-Version": VERSION } }).then(function (r) {
     if (!r.ok) throw new Error("live " + r.status);
     return r;
   });
