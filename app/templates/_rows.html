@@ -3,9 +3,9 @@
     big one is a link to its own page. No JavaScript needed. -#}
 
 {# A line that opens in place; what's inside is the {% call %} body. #}
-{% macro line(title, value="", id="", open=false, kind="") -%}
+{% macro line(title, value="", id="", open=false, kind="", tag="") -%}
 <details{% if id %} id="{{ id }}"{% endif %}{% if kind %} class="{{ kind }}"{% endif %}{% if open %} open{% endif %}>
-  <summary><span class="what"><b>{{ title }}</b><span class="meta">{{ value }}</span></span><span class="chev" aria-hidden="true"></span></summary>
+  <summary><span class="what"><b>{{ title }}</b>{% if tag %}<span class="pill ok">{{ tag }}</span>{% endif %}<span class="meta">{{ value }}</span></span><span class="chev" aria-hidden="true"></span></summary>
   <div class="inside">{{ caller() }}</div>
 </details>
 {%- endmacro %}
