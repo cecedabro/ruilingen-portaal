@@ -9,11 +9,8 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **New secret keys**: must be in OpenBao `ruilingen/app` *before* the release, or the pod won't start.
 - **Manifest changes**: must be made in the homelab repo (`apps/ruilingen/`) as well.
 
-## Unreleased
+## 0.19.0 (2026-12-30)
 
-- **The boards are ordered per dagdeel**: headings like "Zaterdag avond", each with its own #1,
-  #2, … Shifts already on the board get new numbers. A request for the whole day is listed under
-  every dagdeel, with its place in each.
 - **"Alle diensten"** is one button when you look for a shift (or say what you want back), shown
   as one label. R and Inwerk are ticked separately and otherwise mentioned as "behalve R en
   Inwerk".
