@@ -303,6 +303,10 @@ Hoi planning, Sanne en Daan ruilen…</pre>
     <fieldset class="field">
       <legend>App-icoon</legend>
       <div class="iconpick">
+        <label><input type="radio" name="theme"><span class="themepic" data-pic="light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></span><span>Licht</span></label>
+        <label><input type="radio" name="theme" checked><span class="themepic" data-pic="roze"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><span>Roze</span></label>
+      </div>
+      <div class="iconpick">
         <label><input type="radio" name="icon" value="teal" checked><img src="../app/static/icon.svg" width="56" height="56" alt=""><span>Teal</span></label>
         <label><input type="radio" name="icon" value="rood"><img src="../app/static/icon-rood.svg" width="56" height="56" alt=""><span>Rood</span></label>
         <label><input type="radio" name="icon" value="roze"><img src="../app/static/icon-roze.svg" width="56" height="56" alt=""><span>Roze</span></label>
@@ -358,8 +362,8 @@ Hoi planning, Sanne en Daan ruilen…</pre>
     <div class="rows">
       <a class="row" href="#"><span class="what"><b>Regel naar een eigen pagina</b><span class="meta">62 leden, 2 beheerders</span></span><span class="chev" aria-hidden="true"></span></a>
       <form class="row"><span class="what"><b>Regel met een knop</b><span class="meta">staat aan</span></span><button class="btn" type="button">Uitzetten</button></form>
-      <details open><summary><span class="what"><b>Sanne de Vries <span class="pill ok">beheerder</span> <span class="meta">jij</span></b><span class="meta">e-mail ingesteld</span></span><span class="chev" aria-hidden="true"></span></summary>
-        <div class="inside"><div class="actions"><button class="btn" type="button">Inloglink maken</button><button class="linkish danger" type="button">Verwijderen</button></div></div></details>
+      <details open><summary><span class="what"><b>Sanne de Vries <span class="meta">jij</span></b><span class="pill ok">beheerder</span><span class="meta"><span class="verified"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>e-mail geverifieerd</span></span></span><span class="chev" aria-hidden="true"></span></summary>
+        <div class="inside"><div class="actions"><button class="btn soft" type="button">Inloglink maken</button><button class="linkish danger" type="button">Verwijderen</button></div></div></details>
       <details open><summary><span class="what"><b>Een keuze</b><span class="meta">Na een week</span></span><span class="chev" aria-hidden="true"></span></summary>
         <div class="inside"><div class="choices">
           <label class="check"><input type="radio" name="keep"><span>Na een dag</span></label>
@@ -369,6 +373,8 @@ Hoi planning, Sanne en Daan ruilen…</pre>
       <div class="linkrow dim"><span class="what"><b>Invalkrachten</b><span class="meta">verlopen · 6 gebruikt</span></span></div>
       <div class="savebar"><button class="btn primary" type="button">Opslaan</button></div>
     </div>
+    <ol class="steps"><li>Eerste stap van een uitleg.</li><li>Tweede stap.</li></ol>
+    <dl class="terms"><dt>Woord</dt><dd>Wat het betekent.</dd></dl>
     <p class="meta">Uitleg onder een groep.</p>
   </section>
   <p class="meta spaced">Uitleg los tussen twee groepen.</p>

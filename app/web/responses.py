@@ -104,17 +104,22 @@ def _file_prefix(variant: str) -> str:
     return "" if variant == DEFAULT_ICON else f"{variant}-"
 
 
+def static_url(file: str) -> str:
+    """URL of a static file, with the version so it can be cached."""
+    return f"/static/{file}?v={templates.env.globals['static_v']}"
+
+
 def pwa_icon(settings, name: str, icon: str = DEFAULT_ICON) -> str:
     """URL of a home-screen icon (icon-192, icon-512, icon-maskable-512, apple-touch-icon) in
     the chosen colour; the test copy always has its own amber set."""
     prefix = _file_prefix(_variant(settings, icon))
-    return f"/static/icons/{prefix}{name}.png?v={templates.env.globals['static_v']}"
+    return static_url(f"icons/{prefix}{name}.png")
 
 
 def icon_svg(variant: str) -> str:
     """URL of the SVG of one colour (the picture next to its radio button in Profiel)."""
     file = "icon.svg" if variant == DEFAULT_ICON else f"icon-{variant}.svg"
-    return f"/static/{file}?v={templates.env.globals['static_v']}"
+    return static_url(file)
 
 
 def favicon(settings, icon: str = DEFAULT_ICON) -> str:
@@ -134,6 +139,7 @@ templates.env.globals.update(
     pwa_icon=pwa_icon,
     favicon=favicon,
     icon_svg=icon_svg,
+    static_url=static_url,
     manifest_url=manifest_url,
     ICON_CHOICES=ICON_CHOICES,
     THEME_COLORS=THEME_COLORS,

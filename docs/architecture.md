@@ -136,7 +136,8 @@ queue once its answer is sent; mail that goes out afterwards doesn't keep others
 - **Motion.** One system, at the end of `style.css`: `--t-press`, `--t`, `--t-page` and `--ease` for
   everything. What you tap shrinks or tints (never the browser's grey box), a choice fades to its
   colour, and pages move with view transitions: `app.js` sets `<html data-nav>` to `forward`,
-  `back`, `next`, `prev` or `fade`. A page load after a form cross-fades. "Reduce motion" leaves
+  `back` (Beheer and the pages under it), `next`, `prev` (tabs), `switch` (Profiel, Help, …) or
+  `fade`. A page load after a form cross-fades. "Reduce motion" leaves
   only the fades.
 - **Styling.** All of it is in `static/style.css`: no inline styles (the CSP blocks them) and
   no hardcoded colours in rules. Design tokens (CSS variables) sit at the top. The dark and roze

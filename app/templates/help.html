@@ -1,48 +1,82 @@
 {% extends "base.html" %}
+{% from "_rows.html" import line %}
 {% block title %}Help · {{ settings.app_name }}{% endblock %}
 {% block content %}
-<div class="prose">
-<h2>Zo werkt het</h2>
-<p>Hier ruil je diensten met collega's. Is het geregeld, dan mail je samen planning, net als altijd.</p>
+<div class="pagehead"><h2>Help</h2></div>
+<p class="meta spaced">Hier ruil je diensten met collega's. Is het rond, dan mail je planning, net als altijd.</p>
 
-<h3>Ik wil een dienst kwijt</h3>
-<ol>
-  <li>Tik op <b>Plaatsen</b>, kies <b>Geven</b> en vul je dienst in. Je kunt hem weggeven, ruilen of allebei.</li>
-  <li>Collega's reageren. Je ziet het aan het belletje en in <b>Mijn</b>.</li>
-  <li>Tik in <b>Mijn</b> bij de reactie die je wilt op <b>Bevestigen</b>. Dan is het rond.</li>
-  <li>Mail planning, zie hieronder.</li>
-</ol>
+<section class="group" id="ruilen">
+  <h3>Ruilen</h3>
+  <div class="rows">
+    {% call line("Ik wil een dienst kwijt", "weggeven of ruilen, in 4 stappen", id="kwijt", open=true) %}
+    <ol class="steps">
+      <li>Tik op <b>Plaatsen</b>, kies <b>Geven</b> en vul je dienst in.</li>
+      <li>Collega's reageren. Je ziet het aan het belletje en in <b>Mijn</b>.</li>
+      <li>Tik in <b>Mijn</b> op <b>Bevestigen</b> bij de reactie die je wilt. Dan is het rond.</li>
+      <li>Mail planning. De mail staat al voor je klaar in <b>Mijn</b>.</li>
+    </ol>
+    {% endcall %}
+    {% call line("Ik zoek een dienst", "overnemen of zelf een oproep plaatsen", id="zoeken") %}
+    <ol class="steps">
+      <li>Kijk onder <b>Geven</b> wat collega's kwijt willen. Tik op een dienst en dan op <b>Overnemen</b> of <b>Ruil voorstellen</b>.</li>
+      <li>Niks voor je bij? Tik op <b>Plaatsen</b>, kies <b>Nemen</b> en zet erbij welke dag je zoekt.</li>
+      <li>Bevestigt de ander, of bevestig jij een reactie, dan is het rond.</li>
+      <li>Mail planning. De mail staat al voor je klaar in <b>Mijn</b>.</li>
+    </ol>
+    {% endcall %}
+    {% call line("Planning mailen", "pas dan is de ruil officieel", id="planning") %}
+    <ol class="steps">
+      <li>Jullie zien de ruil allebei in <b>Mijn</b>. Eén van jullie tikt op <b>Mail naar planning</b>.</li>
+      <li>Verstuur de mail die klaarstaat vanuit je eigen mail.</li>
+      <li>Tik daarna op <b>Gemaild</b>. Dan weet de ander dat het geregeld is.</li>
+    </ol>
+    {% endcall %}
+    {% call line("Wat betekent wat?", "#1, +1 en verdwenen diensten", id="uitleg") %}
+    <dl class="terms">
+      <dt>#1, #2</dt><dd>Wie die dag het eerst plaatste. Reacties staan ook op volgorde.</dd>
+      <dt>+1</dt><dd>De dienst loopt door na middernacht.</dd>
+      <dt>Dienst weg?</dt><dd>Hij is begonnen, vergeven of weggehaald.</dd>
+      <dt>Ruil weg?</dt><dd>Afgeronde ruilen verdwijnen na de dienst uit Mijn. Hoe snel, kies je in Profiel.</dd>
+    </dl>
+    {% endcall %}
+  </div>
+</section>
 
-<h3>Ik zoek een dienst</h3>
-<ol>
-  <li>Kijk onder <b>Geven</b>: dat zijn de diensten die collega's kwijt willen. Tik op een dienst, dan op <b>Overnemen</b>, of op <b>Ruil voorstellen</b> met een dienst van jou.</li>
-  <li>Niks voor je bij? Tik op <b>Plaatsen</b>, kies <b>Nemen</b> en laat weten welke dag je zoekt. Collega's met een dienst reageren dan bij jou.</li>
-  <li>Bevestigt de ander, dan is het rond en krijg je een melding.</li>
-  <li>Mail planning, zie hieronder.</li>
-</ol>
+<section class="group" id="inloggen">
+  <h3>Inloggen</h3>
+  <div class="rows">
+    <a class="row" href="{{ static_url('handleiding-inloggen.pdf') }}" target="_blank" rel="noopener"><span class="what"><b>Handleiding met plaatjes</b><span class="meta">pdf, 3 pagina's</span></span><span class="chev" aria-hidden="true"></span></a>
+    {% call line("Nieuwe telefoon of andere browser", "je bent nog ergens ingelogd", id="nieuw-apparaat") %}
+    <ol class="steps">
+      <li>Ga waar je nog ingelogd bent naar <b>Profiel</b> → <b>Ander apparaat koppelen</b> en tik op <b>Link maken</b>.</li>
+      <li>Kopieer de link en stuur hem naar jezelf.</li>
+      <li>Open hem op je andere apparaat. Hij werkt één keer, {{ settings.login_link_minutes }} minuten lang.</li>
+    </ol>
+    {% endcall %}
+    {% call line("Nergens meer ingelogd", "je account bestaat nog", id="uitgelogd") %}
+    <p>Je login zit in één browser. Probeer eerst de browser die je altijd gebruikt.</p>
+    <dl class="terms">
+      <dt>Wel een e-mailadres</dt><dd>Staat het in je Profiel, <a href="/login">mail jezelf dan een inloglink</a>.</dd>
+      <dt>Geen e-mailadres</dt><dd>Vraag een beheerder om een inloglink.</dd>
+    </dl>
+    <p class="meta">Maak geen tweede account met een andere naam.</p>
+    {% endcall %}
+  </div>
+</section>
 
-<h3>Rond? Mail planning</h3>
-<p>Pas als planning het weet, is het officieel. Jullie zien de ruil allebei in <b>Mijn</b>. Eén van jullie tikt op <b>Mail naar planning</b>, verstuurt de klaargezette mail vanuit de eigen mail en tikt daarna op <b>Gemaild</b>. Dan weet de ander dat het geregeld is.</p>
-
-<h3>Meer</h3>
-<ul>
-  <li><b>Geven</b> en <b>Nemen</b> tonen wat collega's kwijt willen en wat ze zoeken. In <b>Mijn</b> staat alles van jou.</li>
-  <li><b>#1, #2</b> op een kaart: wie die dag het eerst plaatste. Reacties staan ook op volgorde.</li>
-  <li>Een dienst verdwijnt van het bord zodra hij begint. Loopt hij door na middernacht, dan zie je <b>+1</b> achter de eindtijd.</li>
-  <li>Afgeronde ruilen verdwijnen na de dienst vanzelf uit Mijn, of eerder met <b>Wissen</b>. Meldingen wis je per stuk of alles tegelijk.</li>
-  <li>Tik op je naam voor <b>Profiel</b>: hoe lang ruilen en meldingen blijven staan, waar de app opent, het thema, het app-icoon en mails.</li>
-  <li>Op een ander apparaat inloggen: Profiel → <b>Ander apparaat koppelen</b>.</li>
-  <li>Uitgelogd? Je login zit in één browser. <a href="/login">Laat een inloglink mailen</a> als je een e-mailadres hebt ingesteld, of vraag een beheerder.</li>
-</ul>
-
-<h3>Op je beginscherm</h3>
-<ul>
-  <li><b>iPhone:</b> open eerst je inloglink in Safari en log in. Tik daarna op <b>Deel</b> → <b>Zet op beginscherm</b>. Zo neemt de app je login mee. Een link die je daarna aantikt, opent weer in Safari.</li>
-  <li><b>Android:</b> tik in Chrome op het menu (⋮) → <b>Toevoegen aan startscherm</b> of <b>App installeren</b>.</li>
-  <li>Ander <b>app-icoon</b> gekozen in Profiel? Haal de app van je beginscherm en zet hem er opnieuw op.</li>
-</ul>
-
-<h3>Werkt iets niet?</h3>
-<p>Het is een proef. Werkt de site even niet, ruil dan zoals vroeger. Zie je iets geks? Laat het een beheerder weten; in de groepsapp weten ze wie dat is.</p>
-</div>
+<section class="group" id="app">
+  <h3>De app</h3>
+  <div class="rows">
+    {% call line("Op je beginscherm zetten", "iPhone en Android", id="beginscherm") %}
+    <dl class="terms">
+      <dt>iPhone</dt><dd>Log eerst in via Safari. Tik daarna op <b>Deel</b> → <b>Zet op beginscherm</b>. Zo neemt de app je login mee.</dd>
+      <dt>Android</dt><dd>Tik in Chrome op het menu (⋮) → <b>Toevoegen aan startscherm</b> of <b>App installeren</b>.</dd>
+    </dl>
+    <p class="meta">Ander app-icoon gekozen? Haal de app van je beginscherm en zet hem er opnieuw op.</p>
+    {% endcall %}
+    {% call line("Werkt iets niet?", "laat het een beheerder weten", id="stuk") %}
+    <p>Dit is een proef. Zie je iets geks, vertel het een beheerder; in de groepsapp weten ze wie dat is. Werkt de site even niet, ruil dan zoals vroeger.</p>
+    {% endcall %}
+  </div>
+</section>
 {% endblock %}

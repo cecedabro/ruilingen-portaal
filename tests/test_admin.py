@@ -200,7 +200,7 @@ def test_member_list_says_whether_there_is_an_email_but_not_which():
     listed = a.get("/beheer/leden").text.split('id="leden"')[1].split("</section>")[0]
     lotte = listed.split("<b>Lotte Visser</b>")[1].split("</details>")[0]
     daan = listed.split("<b>Daan Bakker</b>")[1].split("</details>")[0]
-    assert "e-mail ingesteld" in lotte and "geen e-mail" in daan
+    assert "e-mail geverifieerd" in lotte and "geen e-mail" in daan
     assert "@" not in listed
 
 
