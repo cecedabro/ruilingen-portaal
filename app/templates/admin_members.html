@@ -14,10 +14,10 @@
   {% if users %}
   <div class="rows">
     {% for u, has_email in users %}
-    {% set title %}{{ u.name }}{% if u.is_admin %} <span class="pill ok">beheerder</span>{% endif %}{% if u.id == user.id %} <span class="meta">jij</span>{% endif %}{% endset %}
+    {% set title %}{{ u.name }}{% if u.id == user.id %} <span class="meta">jij</span>{% endif %}{% endset %}
     {% set email %}{% if has_email %}<span class="verified"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>e-mail geverifieerd</span>{% else %}geen e-mail{% endif %}{% endset %}
     {% set fresh = login_link and login_link[0] == u.id %}
-    {% call line(title, email, id="lid-" ~ u.id, open=fresh) %}
+    {% call line(title, email, id="lid-" ~ u.id, open=fresh, tag="beheerder" if u.is_admin else "") %}
       {% if fresh %}
       <b>Inloglink voor {{ u.first_name }}</b>
       {{ copy_link("userlink", login_link[1], "Inloglink voor " ~ u.name) }}

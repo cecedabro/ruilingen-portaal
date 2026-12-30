@@ -54,7 +54,7 @@
     {% for l, url in links %}
     {% set used = l.uses ~ (" van " ~ l.max_uses if l.max_uses else "") ~ " gebruikt" %}
     <div class="linkrow{{ ' dim' if l.status != 'actief' }}">
-      <span class="what"><b>{{ l.label }}{% if l.role == "admin" %} <span class="pill ok">beheerder</span>{% endif %}</b>
+      <span class="what"><b>{{ l.label }}</b>{% if l.role == "admin" %}<span class="pill ok">beheerder</span>{% endif %}
         <span class="meta">{% if l.status != "actief" %}{{ l.status }} · {{ used }}{% else %}{{ used }}{% if l.expires_at %} · tot {{ stamp(l.expires_at) }}{% endif %}{% endif %}</span></span>
       {% if l.status == "actief" %}
       <div class="actions">

@@ -373,6 +373,7 @@ form.wipe{margin-top:8px}
 a.row:focus-visible,.rows summary:focus-visible{outline-offset:-2px;border-radius:var(--r)}
 .what{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}
 .what b{font-weight:600}
+.what>.pill{justify-self:start;margin:3px 0} /* a role: on its own line, under the name */
 .what b .meta{font-weight:400}
 .rows summary .chev{transform:rotate(45deg)}
 .rows details[open]:not([data-closing])>summary .chev{transform:rotate(-135deg)}
