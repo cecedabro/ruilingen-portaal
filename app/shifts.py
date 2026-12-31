@@ -174,6 +174,11 @@ class ShiftInfo:
         return self.daypart
 
     @property
+    def parts_of_day(self) -> list[str]:
+        """The dagdelen it belongs to on a board: one, or all three for "hele dag"."""
+        return [self.part_of_day] if self.part_of_day else DAYPARTS
+
+    @property
     def sort_key(self) -> str:
         """Within a day: by start time; a bare dagdeel sorts at its usual start."""
         return self.start or DAYPART_START.get(self.daypart or "", "99:99")

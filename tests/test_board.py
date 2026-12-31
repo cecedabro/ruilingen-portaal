@@ -1,6 +1,7 @@
 """What the boards show: order, posting rank, filters, the day picker, status."""
 
-from datetime import date, timedelta
+import re
+from datetime import UTC, date, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -9,7 +10,7 @@ from app.models import (
     Listing,
 )
 from app.services.board import BoardFilter, places
-from app.shifts import DEFAULT_TYPES
+from app.shifts import DAYS_LONG, DEFAULT_TYPES
 from tests.helpers import (
     TODAY,
     offer,
@@ -38,39 +39,89 @@ def test_board_filters(people):
     assert shown(s_client, "?soort=X&dagdeel=nacht") == {"a", "b", "c"}  # junk is ignored
 
 
-def test_posting_order_is_per_day(people):
+def test_posting_order_is_per_dagdeel(people):
     _, d = people["daan"]
     _, n = people["noor"]
     offer(d, 9, "H", note="other-day")  # posted first, but on a different day
-    offer(n, 2, "G", note="first-on-day")
-    offer(d, 2, "HG", note="second-on-day")
+    offer(n, 2, "G", start="18:00", note="evening-one")
+    offer(d, 2, "H", start="13:00", end="17:00", note="afternoon")
+    offer(d, 2, "HG", start="17:00", note="evening-two")
     _, s_client = people["sanne"]
     page = s_client.get("/aangeboden").text
-    # by date: the day with two shifts comes first, numbered #1 then #2; the lone shift on
-    # the other day is #1 again, even though it was posted before both
-    assert page.index("first-on-day") < page.index("second-on-day") < page.index("other-day")
-    assert page.count(">#1<") == 2 and page.count(">#2<") == 1
-    assert page.index(">#1<") < page.index(">#2<") < page.rindex(">#1<")
-    assert ">#2<" in s_client.get("/aangeboden?soort=HG").text  # filtering doesn't renumber
+    # The afternoon comes before the evening, whenever it was posted, and starts its own count.
+    order = ["afternoon", "evening-one", "evening-two", "other-day"]
+    assert sorted(order, key=page.index) == order
+    assert re.findall(r">#(\d)<", page) == ["1", "1", "2", "1"]
+    day = TODAY + timedelta(days=2)
+    name = DAYS_LONG[day.weekday()].capitalize()
+    assert page.index(f">{name} middag<") < page.index(f">{name} avond<")
+    assert page.count('class="part"') == 3
+    assert ">#2<" in s_client.get("/aangeboden?soort=H&zaal=").text  # filtering doesn't renumber
+    assert re.findall(r">#(\d)<", s_client.get("/aangeboden?dagdeel=avond").text) == ["1", "2", "1"]
 
-    with SessionLocal() as db:
-        ranks = [p.rank for p in places(list(db.scalars(select(Listing))))]
-    assert sorted(ranks) == [1, 1, 2]
 
-
-def test_board_is_ordered_by_date_then_posting_order(people):
+def test_by_start_time_orders_within_a_dagdeel(people):
     _, d = people["daan"]
-    offer(d, 5, "H", note="later")
-    offer(d, 2, "H", start="19:00", end="23:00", note="avond")  # posted first
-    offer(d, 2, "H", start="10:00", end="14:00", note="ochtend")  # posted second
+    offer(d, 2, "H", start="20:00", note="late")  # posted first
+    offer(d, 2, "H", start="18:00", note="early")
     _, s_client = people["sanne"]
     page = s_client.get("/aangeboden").text
-    assert page.index("avond</dd>") < page.index("ochtend</dd>") < page.index("later</dd>")
-    assert page.index(">#1<") < page.index(">#2<")  # the badges now read in order
-    # on request: by shift time within the day
+    assert page.index("late</dd>") < page.index("early</dd>")
     page = s_client.get("/aangeboden?volgorde=tijd").text
-    assert page.index("ochtend</dd>") < page.index("avond</dd>") < page.index("later</dd>")
+    assert page.index("early</dd>") < page.index("late</dd>")
+    assert page.index(">#2<") < page.index(">#1<")  # the numbers stay with the shift
     assert 'value="tijd" selected' in page
+
+
+def _request(id, minute, day, daypart=None):
+    at = datetime(2026, 1, 1, 12, minute, tzinfo=UTC)
+    return Listing(id=id, date=day, daypart=daypart, wanted_types="H", created_at=at)
+
+
+def test_a_whole_day_request_queues_under_every_dagdeel():
+    day = date(2026, 10, 17)
+    listings = [_request(1, 0, day, "avond"), _request(2, 1, day), _request(3, 2, day, "avond")]
+    before = datetime(2026, 10, 16, 10)
+    found = [(p.key, p.part, p.rank) for p in places(listings, before)]
+    assert found == [
+        ("2", "ochtend", 1),
+        ("2-middag", "middag", 1),
+        ("1", "avond", 1),
+        ("2-avond", "avond", 2),
+        ("3", "avond", 3),
+    ]
+    # On the day itself only what's left of it.
+    found = [(p.key, p.part) for p in places(listings, datetime(2026, 10, 17, 12))]
+    assert found == [("2", "middag"), ("1", "avond"), ("2-avond", "avond"), ("3", "avond")]
+
+    def parts(**flt):
+        shown = BoardFilter.parse(DEFAULT_TYPES, **flt).apply(places([listings[1]], before))
+        return [p.part for p in shown]
+
+    assert parts() == ["ochtend", "middag", "avond"]
+    assert parts(dagdeel="middag") == ["middag"]
+    assert parts(vanaf="13:00") == ["middag", "avond"]
+    assert parts(vanaf="19:30") == ["avond"]
+
+
+def test_whole_day_request_on_the_page(people):
+    _, d = people["daan"]
+    _, s_client = people["sanne"]
+    day = (TODAY + timedelta(days=2)).isoformat()
+    d.post("/plaatsen", data={"kind": "wanted", "day": day, "codes": ["H"]})
+    page = s_client.get("/gezocht").text
+    assert page.count("hele dag") >= 3 and page.count('class="part"') == 3
+    ids = re.findall(r'\bid="([^"]+)"', page)
+    assert len(ids) == len(set(ids))  # three cards, also with their forms: no id twice
+    assert "1 van 1" in s_client.get("/gezocht?soort=H").text  # one request, not three
+    # After reacting you're back at the card you tapped.
+    reply = {"offer_type": "H", "offer_start": "18:00", "offer_end": "23:00", "next": "/gezocht"}
+    r = s_client.post(
+        "/listings/1/react", data={**reply, "kaart": "1-avond"}, follow_redirects=False
+    )
+    assert r.headers["location"] == "/gezocht#l1-avond"
+    r = s_client.post("/listings/1/react", data={**reply, "kaart": "x"}, follow_redirects=False)
+    assert r.headers["location"] == "/gezocht#l1"
 
 
 def test_pending_status_is_visible_to_others(people):

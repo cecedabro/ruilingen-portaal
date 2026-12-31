@@ -50,7 +50,7 @@ def take(db: Session, kind: Kind, now: datetime, *, by_start_time: bool = False)
     at = int(time.time() * 1000)  # before the query: everything committed by then is in it
     listings = board.open_listings(db, kind, now)
     types = shift_types.load(db)
-    places = board.places(listings, by_start_time=by_start_time)
+    places = board.places(listings, now, by_start_time=by_start_time)
     return Snapshot(at, listings, places, {p.key: _stamp(p.listing, p.rank, types) for p in places})
 
 

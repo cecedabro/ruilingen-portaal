@@ -20,6 +20,7 @@ from app.services.transaction import queued_mails, run_write
 from app.shifts import (
     DAYPARTS,
     DAYS,
+    DAYS_LONG,
     MONTHS,
     fmt_date,
     fmt_date_long,
@@ -57,6 +58,7 @@ def _today_iso() -> str:
 
 
 templates.env.globals.update(
+    DAYS_LONG=DAYS_LONG,
     DAYPARTS=DAYPARTS,
     fmt_date=fmt_date,
     fmt_date_long=fmt_date_long,

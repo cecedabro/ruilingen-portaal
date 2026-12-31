@@ -43,6 +43,11 @@ def _card_context(db: Session, user: User, snapshot: live.Snapshot, here: str):
     )
 
 
+def _count(items: list[board.Place]) -> int:
+    """Shifts, not places: a request for "hele dag" counts once."""
+    return len({place.listing.id for place in items})
+
+
 def _board(request: Request, db: Session, user: User, kind: Kind):
     settings = get_settings()
     now = settings.now()
@@ -58,8 +63,8 @@ def _board(request: Request, db: Session, user: User, kind: Kind):
         user=user,
         tab=kind.value,
         kind=kind,
-        items=items,
-        shown=len(items),
+        items=board.with_headings(items),
+        shown=_count(items),
         total=len(snapshot.listings),
         live_at=snapshot.at,
         flt=flt,
@@ -92,7 +97,7 @@ def live_bell(user=Depends(require_user), db=Depends(get_db)):
 @router.get("/live/{tab}")
 def live_board(request: Request, tab: str, user=Depends(require_user), db=Depends(get_db)):
     """For app.js on an open board with the same filters: which cards are on it now, in order,
-    as [key, stamp]. With ?kaarten=1,2,3 the HTML of those cards instead."""
+    as [key, stamp], headings included. With ?kaarten=1,2,3 the HTML of those cards instead."""
     kind = {"aangeboden": Kind.OFFER, "gezocht": Kind.WANTED}.get(tab)
     if kind is None:
         raise HTTPException(404)
@@ -100,11 +105,12 @@ def live_board(request: Request, tab: str, user=Depends(require_user), db=Depend
     by_start_time = q.get("volgorde") == "tijd"
     snapshot = live.recent(db, kind, get_settings().now(), by_start_time=by_start_time)
     items = _filter(db, q).apply(snapshot.places)
+    rows = board.with_headings(items)
     if "kaarten" not in q:
-        cards = [[place.key, snapshot.stamps[place.key]] for place in items]
+        cards = [[row.key, snapshot.stamps.get(row.key, "")] for row in rows]
         total = len(snapshot.listings)
         return JSONResponse(
-            {"at": snapshot.at, "total": total, "shown": len(items), "cards": cards}
+            {"at": snapshot.at, "total": total, "shown": _count(items), "cards": cards}
         )
     wanted = set(q["kaarten"].split(","))
     query = urlencode([(k, v) for k, v in q.multi_items() if k != "kaarten"])
@@ -113,7 +119,7 @@ def live_board(request: Request, tab: str, user=Depends(require_user), db=Depend
         "_cards.html",
         dict(
             user=user,
-            items=[place for place in items if place.key in wanted],
+            items=[row for row in rows if row.key in wanted],
             **_card_context(db, user, snapshot, f"/{tab}" + (f"?{query}" if query else "")),
         ),
     )
