@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.models import Kind, User
-from app.services import appdata, listings
+from app.services import appdata, listings, shift_types
 from app.services.errors import UserError
 from app.services.transaction import run_write
+from app.shifts import DAYPARTS
 from app.web.responses import flash, redirect, render, run_action, safe_next, send_queued
 from app.web.session import require_user
 
@@ -35,6 +36,7 @@ def _post_page(request: Request, db: Session, user: User, kind: Kind, form: dict
         kind=kind,
         today=_today(),
         form=form,
+        shift_types=shift_types.load(db),
         halls=appdata.get_list(db, "halls"),
         workplaces=appdata.get_list(db, "workplaces"),
         daypart_times=appdata.daypart_times(db),
@@ -135,6 +137,7 @@ def react(
     background: BackgroundTasks,
     listing_id: int,
     next: str = Form(""),
+    kaart: str = Form(""),  # which of its cards was tapped ("hele dag" has one per dagdeel)
     offer_type: str | None = Form(None),  # wanted request / swap: the shift you give back
     offer_date: str | None = Form(None),  # swap only (a wanted reply uses the request's date)
     offer_listing_id: str = Form(""),  # ...or pick one of your own open offers
@@ -145,6 +148,7 @@ def react(
     user=Depends(require_user),
     db=Depends(get_db),
 ):
+    card = kaart if kaart in {f"{listing_id}-{part}" for part in DAYPARTS} else listing_id
     return run_action(
         request,
         db,
@@ -161,7 +165,7 @@ def react(
         offer_hall=offer_hall,
         offer_workplace=offer_workplace,
         ok="Gereageerd.",
-        go_to=safe_next(next, "/aangeboden") + f"#l{listing_id}",
+        go_to=safe_next(next, "/aangeboden") + f"#l{card}",
     )
 
 

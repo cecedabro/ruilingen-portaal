@@ -9,7 +9,32 @@ Releases are deployed automatically when the `vX.Y.Z` tag is pushed (see
 - **New secret keys**: must be in OpenBao `ruilingen/app` *before* the release, or the pod won't start.
 - **Manifest changes**: must be made in the homelab repo (`apps/ruilingen/`) as well.
 
-## Unreleased
+## 0.19.0 (2026-12-30)
+
+- **"Alle diensten"** is one button when you look for a shift (or say what you want back), shown
+  as one label. R and Inwerk are ticked separately and otherwise mentioned as "behalve R en
+  Inwerk".
+- **Beheer** is an overview with a page each for Leden (with search), Uitnodigen, Planningmail,
+  Soorten diensten and Zalen en tijden. A new login link shows inside that member's own line.
+- **Beheerders edit the types of shift** (Soorten diensten): the ordinary ones, and the ones
+  "Alle diensten" leaves out. Shifts already on the board keep their type; open posts for "alle
+  diensten" follow the new list.
+- **Profiel** is one page of lines that show their current setting and open in place. Mail about
+  reactions has its own on/off button, so saving your name no longer touches it.
+- **"Alle diensten" is a switch** in its own bar above the types; turning it on folds them away.
+  It says what it leaves out ("behalve R en Inwerk") until you tick those.
+- **Smoother deploys:** a page still open from before a release now loads the next page in full
+  instead of putting it in the old styling, and the old release's files can no longer be cached
+  under the new one's address.
+- **One way of moving, everywhere:** what you tap reacts under your finger instead of flashing a
+  grey box, choices fade to their colour, a page under another one (Beheer, Leden) slides in from the right
+  and back out, and Profiel, Beheer and Help come up in place of what was there. "Reduce motion" on your phone leaves only the fades.
+- **Help** is rebuilt: short steps per situation that open in place, and the login guide with
+  pictures as a PDF (`scripts/login_guide.py` makes it).
+- Beheer → Leden shows a check for a verified e-mail address. Profiel shows the themes as pictures.
+- The demo data button is gone from Beheer; `python -m app.cli demo-remove` still does it.
+
+Schema change: none. New secret keys: none. Manifest changes: none.
 
 ## 0.18.0 (2026-12-29)
 

@@ -24,8 +24,8 @@ minutes, with made-up colleagues and shifts. Nothing you do there touches the re
   own mail app, using a template that admins can edit.
 - **Joining:** only through an invite link (the main one is in the group chat description).
   You give a name, nothing else: no password, no email.
-- **Beheer** (admins): invite links, members, zalen and werkplekken, the planning mail template,
-  and removing shifts.
+- **Beheer** (admins): invite links, members, the types of shift, zalen and werkplekken, the
+  planning mail template, and removing shifts.
 - **Three themes:** light, dark and roze, switched with one button in the header.
 
 The app is in Dutch. Code, comments and docs are in English.

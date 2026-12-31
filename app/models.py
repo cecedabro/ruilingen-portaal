@@ -23,7 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db import Base
-from app.shifts import ShiftInfo, fmt_date
+from app.shifts import ShiftInfo, ShiftTypes, fmt_date
 
 # Inside `Listing` the name `date` is the column, so annotations there need another name.
 Day = date
@@ -198,8 +198,7 @@ class Listing(Base):
     def has_wish(self) -> bool:
         return self.is_swap and bool(self.want_from or self.want_to or self.want_types)
 
-    @property
-    def want_text(self) -> str:
+    def want_text(self, types: ShiftTypes) -> str:
         """'wo 21 okt – vr 23 okt · H, HG': what the poster would like back ('' if nothing)."""
         parts = []
         if self.want_from and self.want_to:
@@ -209,7 +208,8 @@ class Listing(Base):
         elif self.want_to:
             parts.append(f"t/m {fmt_date(self.want_to)}")
         if self.want_types:
-            parts.append(", ".join(self.want_type_list))
+            labels, without = types.labels(self.want_type_list)
+            parts.append(", ".join(labels) + (f" ({without})" if without else ""))
         return " · ".join(parts)
 
     def wish_matches(self, shift: ShiftInfo) -> bool:

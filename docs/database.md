@@ -67,7 +67,7 @@ Full column-level diagram: [erd.md](erd.md).
 | `want_from`, `want_to`, `want_types` | offer with a swap: what the poster would like back (all optional; a hint only, proposals outside it are allowed) |
 | `wanted_types` | wanted: acceptable types, comma separated (`H,HG,G`) |
 | `start`, `end` | offer: required `HH:MM` |
-| `daypart` | wanted: optional `ochtend` / `middag` / `avond` |
+| `daypart` | wanted: `ochtend` / `middag` / `avond`, empty = the whole day |
 | `hall`, `workplace` | offer: optional, chosen from the admin lists |
 | `note` | "opmerking", max 200 characters |
 | `status` | `open` → `taken` (owner confirmed a reaction) or `removed` |
@@ -167,6 +167,7 @@ public repository:
 | `mail_subject`, `mail_body` | the planning mail template for a shift given away (absent = the default in `services/planning.py`) |
 | `mail_trade_subject`, `mail_trade_body` | the same for a real swap (two shifts) |
 | `daypart_times` | typical begin–end per dagdeel for the post form, lines like `avond 18:00-23:00` (absent = defaults in `services/appdata.py`) |
+| `shift_types` | the types of shift to choose from, one per line; `R \| apart` is one that "alle diensten" leaves out (absent = `DEFAULT_TYPES` in `app/shifts.py`; `services/shift_types.py`) |
 | `demo_user_ids` | ids of the made-up demo colleagues (`services/demo.py`), so they can be removed in one go |
 
 ## Retention

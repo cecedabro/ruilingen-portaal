@@ -2,7 +2,8 @@
 
     A shift is a <details> element: the summary (two lines: day + time + type, then who and
     status) is all you see in the list; tapping it opens the details and the actions. No
-    JavaScript needed. `open` starts it expanded (e.g. your own shift with reactions). -#}
+    JavaScript needed. `open` starts it expanded (e.g. your own shift with reactions).
+    Import it "with context": the macros use the page's `shift_types`. -#}
 
 {# Shift type as one label, like the rostering system: "HG", not coloured letters. #}
 {% macro code(c) -%}<span class="label">{{ c }}</span>{%- endmacro %}
@@ -10,9 +11,32 @@
 {# "Do 15 okt" #}
 {% macro day_label(day) -%}{{ fmt_date(day) | capitalize }}{%- endmacro %}
 
-{# "19:10 – 22:30", or the dagdeel of a wanted request. #}
+{# "19:10 – 22:30", or the dagdeel of a wanted request ("hele dag" when any will do). #}
 {% macro time_label(info) -%}
-{%- if info.start %}{{ info.start }} – {{ info.end }}{% if info.overnight %}<sup class="plus1" title="tot de volgende dag">+1</sup>{% endif %}{% elif info.daypart %}{{ info.daypart }}{% endif -%}
+{%- if info.start %}{{ info.start }} – {{ info.end }}{% if info.overnight %}<sup class="plus1" title="tot de volgende dag">+1</sup>{% endif %}{% else %}{{ info.daypart or "hele dag" }}{% endif -%}
+{%- endmacro %}
+
+{# The type labels of a choice: "H" "HG", or "alle diensten" "behalve R en Inwerk". #}
+{% macro codes_labels(codes) -%}
+{%- set labels, without = shift_types.labels(codes) -%}
+{%- for c in labels %}{{ code(c) }}{% endfor -%}
+{%- if without %}<span class="without">{{ without }}</span>{% endif -%}
+{%- endmacro %}
+
+{# Tick boxes for several types. "Alle diensten" is a switch above them, not one of them: it folds
+   the ordinary ones away (style.css); R and Inwerk stay, since not everybody can work those
+   (Beheer decides which). Next to it: which of those it leaves out, until you tick them (app.js). #}
+{% macro types_picker(name, chosen) -%}
+{%- set without = shift_types.labels(shift_types.chosen(["alle"] + chosen))[1] -%}
+<div class="types">
+  <label class="alltypes"><span class="allname">Alle diensten <span class="without" data-without {% if not without %}hidden{% endif %}>{{ without }}</span></span><input type="checkbox" name="{{ name }}" value="alle" data-all-types {% if "alle" in chosen %}checked{% endif %}></label>
+  <div class="ordinary"><div class="typepick">
+  {% for t in shift_types.ordinary %}<label><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
+  </div></div>
+  {% if shift_types.special %}<div class="typepick" data-special>
+  {% for t in shift_types.special %}<label><input type="checkbox" name="{{ name }}" value="{{ t }}" {% if t in chosen %}checked{% endif %}><span>{{ t }}</span></label>{% endfor %}
+  </div>{% endif %}
+</div>
 {%- endmacro %}
 
 {# The always-visible first line of a card. `swap` = "trade" / "both" adds the orange ruil label. #}
@@ -21,7 +45,7 @@
   <span class="day">{{ day_label(info.day) }}<span class="time">{{ time_label(info) }}</span></span>
   <span class="labels">
     {%- if swap %}<span class="swap-label">{{ "ruil" if swap == "trade" else "ruil of weg" }}</span>{% endif -%}
-    {%- for c in codes %}{{ code(c) }}{% endfor -%}
+    {{- codes_labels(codes) -}}
   </span>
 </div>
 {%- endmacro %}
@@ -41,42 +65,43 @@
    or "Ruil voorstellen" on a swap offer (you choose the date). With open offers of your own you
    can pick one of those instead of typing: the two blocks switch via data-source (app.js);
    the hidden one is disabled, so it is neither validated nor sent. #}
-{% macro proposal(l, next, label, primary, my_offers, halls, workplaces, with_date) -%}
+{% macro proposal(l, next, label, primary, my_offers, halls, workplaces, with_date, key) -%}
 {#- A wanted request is for one day, so only your offers of that day fit; a swap offer takes any day. -#}
 {% if l.kind == "wanted" %}{% set my_offers = my_offers | selectattr("date", "equalto", l.date) | list %}{% endif %}
 <details class="offer">
   <summary class="btn {{ 'primary' if primary else 'secondary' }}">{{ label }}</summary>
   <form class="stack" method="post" action="/listings/{{ l.id }}/react" data-source="{{ 'own' if my_offers else 'typed' }}">
     <input type="hidden" name="next" value="{{ next }}">
+    <input type="hidden" name="kaart" value="{{ key }}">
     {% if my_offers %}
     <div class="seg" role="radiogroup" aria-label="Welke dienst geef je terug?">
       <label><input type="radio" name="source" value="own" checked><span>Mijn eigen dienst</span></label>
       <label><input type="radio" name="source" value="typed"><span>Zelf invullen</span></label>
     </div>
     <fieldset class="field only-own">
-      <label for="ol{{ l.id }}">Welke dienst geef je terug?</label>
-      <select id="ol{{ l.id }}" name="offer_listing_id">
+      <label for="ol{{ key }}">Welke dienst geef je terug?</label>
+      <select id="ol{{ key }}" name="offer_listing_id">
         {% for o in my_offers %}<option value="{{ o.id }}">{{ fmt_date(o.date) | capitalize }} {{ time_label(o.info) }} · {{ o.shift_type }}</option>{% endfor %}
       </select>
     </fieldset>
     {% endif %}
     <fieldset class="stack only-typed" {% if my_offers %}disabled{% endif %}>
       {% if with_date %}
-      <div class="field"><label for="od{{ l.id }}">Datum</label><input type="date" id="od{{ l.id }}" name="offer_date" required min="{{ today_iso() }}"></div>
+      <div class="field"><label for="od{{ key }}">Datum</label><input type="date" id="od{{ key }}" name="offer_date" required min="{{ today_iso() }}"></div>
       {% endif %}
-      <div class="field"><label for="ot{{ l.id }}">Soort</label>
-        <select id="ot{{ l.id }}" name="offer_type">
+      <div class="field"><label for="ot{{ key }}">Soort</label>
+        <select id="ot{{ key }}" name="offer_type">
           {% set first = l.wanted_type_list if l.kind == "wanted" else l.want_type_list %}
           {% for t in first %}<option>{{ t }}</option>{% endfor %}
-          {% for t in SHIFT_TYPES if t not in first %}<option>{{ t }}</option>{% endfor %}
+          {% for t in shift_types.all if t not in first %}<option>{{ t }}</option>{% endfor %}
         </select></div>
       <div class="grid2">
-        <div class="field"><label for="os{{ l.id }}">Begin</label><input type="time" id="os{{ l.id }}" name="offer_start" required></div>
-        <div class="field"><label for="oe{{ l.id }}">Eind</label><input type="time" id="oe{{ l.id }}" name="offer_end" required></div>
-        <div class="field"><label for="oh{{ l.id }}">Zaal</label>
-          <select id="oh{{ l.id }}" name="offer_hall"><option value="">–</option>{% for h in halls %}<option>{{ h }}</option>{% endfor %}</select></div>
-        <div class="field"><label for="ow{{ l.id }}">Werkplek</label>
-          <select id="ow{{ l.id }}" name="offer_workplace"><option value="">–</option>{% for w in workplaces %}<option data-halls="{{ w.halls | join('|') }}">{{ w }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="os{{ key }}">Begin</label><input type="time" id="os{{ key }}" name="offer_start" required></div>
+        <div class="field"><label for="oe{{ key }}">Eind</label><input type="time" id="oe{{ key }}" name="offer_end" required></div>
+        <div class="field"><label for="oh{{ key }}">Zaal</label>
+          <select id="oh{{ key }}" name="offer_hall"><option value="">–</option>{% for h in halls %}<option>{{ h }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="ow{{ key }}">Werkplek</label>
+          <select id="ow{{ key }}" name="offer_workplace"><option value="">–</option>{% for w in workplaces %}<option data-halls="{{ w.halls | join('|') }}">{{ w }}</option>{% endfor %}</select></div>
       </div>
     </fieldset>
     <div><button class="btn primary" type="submit">{{ "Voorstel sturen" if with_date else "Aanbieden" }}</button></div>
@@ -84,16 +109,18 @@
 </details>
 {%- endmacro %}
 
-{#- One listing. `rank` = posting order (#1 posted first); `extra` is appended inside the
+{#- One listing. `rank` = posting order (#1 posted first); `key` =
+    board.Place.key, for a listing that's on the page more than once; `extra` is appended inside the
     opened card (the owner's list of reactions on "Mijn"). -#}
-{% macro shift(l, user, next="", extra="", rank=none, stamp="", halls=[], workplaces=[], my_offers=[], open=false) -%}
+{% macro shift(l, user, next="", extra="", rank=none, key="", stamp="", halls=[], workplaces=[], my_offers=[], open=false) -%}
+{% set key = key or l.id %}
 {% set mine = l.user_id == user.id %}
 {% set pending = l.pending_reactions %}
 {% set mine_r = pending | selectattr("user_id", "equalto", user.id) | first %}
 {% set n = pending | length %}
 {% set noun = "reactie" %}
 {% set nouns = "reacties" %}
-<details class="shift{{ ' is-mine' if mine }}" id="l{{ l.id }}" {% if stamp %}data-stamp="{{ stamp }}"{% endif %} {% if open %}open{% endif %}>
+<details class="shift{{ ' is-mine' if mine }}" id="l{{ key }}" {% if stamp %}data-stamp="{{ stamp }}"{% endif %} {% if open %}open{% endif %}>
   <summary>
     {{ headline(l.info, [l.shift_type] if l.kind == "offer" else l.wanted_type_list, l.mode if l.is_swap else "") }}
     <div class="line2">
@@ -111,7 +138,7 @@
   <div class="more">
     {{ facts(l.info, l.note) }}
     {% if l.is_swap %}
-    <div class="want"><b>Te ruil voor:</b> {{ l.want_text or "maakt niet uit" }}</div>
+    <div class="want"><b>Te ruil voor:</b> {{ l.want_text(shift_types) or "maakt niet uit" }}</div>
     {% endif %}
 
     {% if not (mine and extra) %}
@@ -133,8 +160,8 @@
           <button class="btn {{ 'secondary' if n or l.mode == 'both' else 'primary' }}" type="submit">{{ "Reageren als " ~ (n + 1) ~ "e" if n else "Overnemen" }}</button>
         </form>
         {% endif %}
-        {% if l.is_swap %}{{ proposal(l, next, "Ruil voorstellen", true, my_offers, halls, workplaces, true) }}{% endif %}
-        {% if l.kind == "wanted" %}{{ proposal(l, next, "Ik heb er een", n == 0, my_offers, halls, workplaces, false) }}{% endif %}
+        {% if l.is_swap %}{{ proposal(l, next, "Ruil voorstellen", true, my_offers, halls, workplaces, true, key) }}{% endif %}
+        {% if l.kind == "wanted" %}{{ proposal(l, next, "Ik heb er een", n == 0, my_offers, halls, workplaces, false, key) }}{% endif %}
       {% endif %}
     </div>
     {% endif %}

@@ -16,16 +16,17 @@
   --ok:#1f7a4d; --ok-bg:#e3f3ea; --warn:#8a5a00; --warn-bg:#fbf0d9; --bad:#a3352e; --bad-bg:#fbe7e5;
   --swap:#e8a33d; --swap-ink:#7a4c00; --swap-bg:#fff6e5;
   --shadow:0 1px 2px rgba(16,24,40,.05); --shadow-sm:0 1px 2px rgba(0,0,0,.1);
-  --nav-muted:rgba(255,255,255,.75); --dot-ink:#1f2a37; --env-bg:#7a4c00; --env-ink:#fff;
+  --switch-off:#a9b3bd; --thumb:#fff; --nav-muted:rgba(255,255,255,.75); --dot-ink:#1f2a37; --env-bg:#7a4c00; --env-ink:#fff;
   --f-body:system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --f-mono:ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --r:12px; --r-sm:8px; --tabbar:64px;
+  --ease:cubic-bezier(.32,.72,0,1); --t-press:.08s; --t:.22s; --t-page:.36s;
   color-scheme:light;
 }
 [data-theme="dark"]{
   --bg:#0f1419; --surface:#171d24; --surface-2:#1d242c; --surface-3:#262e38; --line:#2c3540;
   --ink:#e6e9ed; --ink-2:#c3c9d1; --muted:#8d97a3;
-  --nav:#0a0e13; --nav-ink:#e6e9ed;
+  --switch-off:#4a5663; --nav:#0a0e13; --nav-ink:#e6e9ed;
   --accent:#4fbfca; --accent-ink:#06282c; --accent-soft:#15323a; --accent-line:#24525a;
   --ok:#5fc996; --ok-bg:#163326; --warn:#f0c46b; --warn-bg:#3a2d12; --bad:#ec8a82; --bad-bg:#3a1c1a;
   --swap:#e8a33d; --swap-ink:#f0c46b; --swap-bg:#2f2610;
@@ -79,7 +80,7 @@ header.top .wrap{padding-bottom:0}
   background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
 .tabbar a{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
   height:var(--tabbar);color:var(--muted);text-decoration:none;font-size:11px;font-weight:500}
-.tabbar svg{padding:3px 14px;box-sizing:content-box;border-radius:999px;transition:background .15s}
+.tabbar svg{padding:3px 14px;box-sizing:content-box;border-radius:999px}
 .tabbar a[aria-current="page"]{color:var(--accent);font-weight:700}
 .tabbar a[aria-current="page"] svg{background:var(--accent-soft);stroke-width:2.2}
 .tabbar a[aria-current="page"]::before{content:"";position:absolute;top:0;left:22%;right:22%;height:3px;
@@ -107,15 +108,13 @@ header.top .wrap{padding-bottom:0}
 .shift[open]{border-color:var(--accent-line)}
 .shift:target{border-color:var(--accent)}
 /* live boards (app.js): just appeared, or taken while you had it open */
-.shift.is-new{animation:arrive 2.5s ease-out}
 @keyframes arrive{from{background:var(--accent-soft);border-color:var(--accent)}}
-@media (prefers-reduced-motion:reduce){ .shift.is-new{animation:none} }
 .shift.is-gone{opacity:.55}
 .shift.is-gone .act{display:none}
 .shift.is-gone .more::after{content:"Deze dienst is niet meer beschikbaar.";font-weight:600}
 .shift.is-mine{box-shadow:inset 3px 0 0 var(--accent),var(--shadow)}
 .shift.deal{border-color:var(--ok)}
-.shift>summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;gap:4px;-webkit-tap-highlight-color:transparent}
+.shift>summary{list-style:none;cursor:pointer;padding:12px 14px;display:grid;gap:4px}
 .shift>summary::-webkit-details-marker{display:none}
 
 .line1,.line2{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
@@ -129,9 +128,11 @@ header.top .wrap{padding-bottom:0}
   border:1px solid var(--accent-line);border-radius:5px;padding:2px 4px}
 .swap-label{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:4px 8px;border-radius:999px;
   color:var(--swap-ink);border:1.5px solid var(--swap);background:var(--surface)}
+.without{display:inline-block;font-size:12px;font-weight:700;line-height:1;padding:5px 8px;border-radius:999px;
+  background:var(--warn-bg);color:var(--warn)}
 .chev{flex:none;width:8px;height:8px;margin-right:4px;border:solid var(--muted);border-width:0 2px 2px 0;
-  transform:rotate(-45deg);transition:transform .15s}
-.shift[open]>summary .chev{transform:rotate(45deg)}
+  transform:rotate(-45deg)}
+.shift[open]:not([data-closing])>summary .chev{transform:rotate(45deg)}
 
 .more{display:grid;gap:10px;margin:0 14px;padding:12px 0 14px;border-top:1px solid var(--line)}
 .facts{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 10px;font-size:13px;line-height:1.4}
@@ -151,7 +152,6 @@ header.top .wrap{padding-bottom:0}
 .act .status{margin-right:auto;padding:4px 10px}
 .admin-del{display:flex;justify-content:flex-end}
 .admin-del .linkish.danger{font-size:12px;font-weight:500;color:var(--muted);text-decoration-color:var(--line)}
-.admin-del .linkish.danger:hover{color:var(--bad)}
 .empty{padding:28px 16px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r);margin-top:12px}
 
 /* reply form on a wanted request */
@@ -177,13 +177,17 @@ details.mailtext>summary{cursor:pointer;color:var(--muted);font-size:13px;margin
   color:var(--ink);text-decoration:none;white-space:nowrap}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.secondary{border-color:var(--accent-line);color:var(--accent)}
+.btn.soft{background:var(--accent-soft);border-color:var(--accent-line);color:var(--tint-ink,var(--accent))}
 .btn.ok{background:var(--ok);border-color:var(--ok);color:var(--surface)}
 .btn.danger{color:var(--bad);border-color:var(--bad)}
-.btn:active{transform:translateY(1px)}
 .linkish{background:none;border:0;color:var(--accent);font-weight:600;font-size:14px;padding:4px 0;
   text-decoration:underline;text-underline-offset:3px}
 .linkish.danger{color:var(--bad)}
 .actions{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.verified{display:inline-flex;align-items:center;gap:5px;color:var(--tint-ink,var(--accent));font-weight:600}
+.verified svg{width:16px;height:16px}
+.verified circle{fill:var(--accent);stroke:none}
+.verified path{stroke:var(--accent-ink);stroke-width:2.6}
 .pill{display:inline-flex;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600}
 .pill.ok{background:var(--ok-bg);color:var(--ok)}
 
@@ -211,6 +215,9 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;displa
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{text-align:left;margin:0}
 input[type=checkbox]{width:18px;height:18px;min-height:0;accent-color:var(--accent)}
 input[type=radio]{accent-color:var(--accent)}
+.check input[type=radio]{-webkit-appearance:none;appearance:none;flex:none;width:20px;height:20px;padding:0;
+  border:2px solid var(--muted);border-radius:50%;background:var(--surface)}
+.check input[type=radio]:checked{border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--surface);background:var(--accent)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 
 [hidden]{display:none!important}
@@ -218,19 +225,41 @@ input[type=radio]{accent-color:var(--accent)}
 /* chips: shift types and dagdelen */
 .typepick{display:flex;flex-wrap:wrap;gap:8px}
 .typepick label{cursor:pointer}
+/* "Alle diensten": a switch in its own bar, above the types it stands for. On: those fold away. */
+.types{display:grid}
+.types>.typepick{margin-top:8px}
+.alltypes{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:0 12px 0 14px;
+  border:1px solid var(--accent-line);border-radius:var(--r-sm);background:var(--accent-soft);
+  color:var(--tint-ink,var(--accent));font-size:15px;font-weight:700;cursor:pointer}
+.allname{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 0}
+.alltypes input{-webkit-appearance:none;appearance:none;flex:none;width:46px;height:28px;margin:0;padding:3px;border:0;
+  border-radius:999px;background:var(--switch-off);cursor:pointer}
+.alltypes input::before{content:"";display:block;width:22px;height:22px;border-radius:50%;background:var(--thumb);
+  box-shadow:var(--shadow-sm)}
+.alltypes input:checked{background:var(--accent)}
+.alltypes input:checked::before{transform:translateX(18px)}
+.alltypes input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.ordinary{display:grid;grid-template-rows:1fr;margin-top:12px}
+.ordinary>.typepick{min-height:0;overflow:hidden}
+.ordinary input:focus-visible+span{outline-offset:-3px}
+.types:has([data-all-types]:checked) .ordinary{grid-template-rows:0fr;margin-top:0;opacity:0;visibility:hidden}
 .typepick input{position:absolute;opacity:0;width:1px;height:1px}
 .typepick span{display:inline-flex;align-items:center;min-height:38px;padding:0 13px;border:1px solid var(--line);
   border-radius:999px;font-weight:600;font-size:14px;color:var(--ink-2);background:var(--surface)}
 .typepick input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .typepick input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
-/* App icon in Profiel: a picture per colour, the chosen one has a ring and a bold name */
-.iconpick{display:flex;flex-wrap:wrap;gap:16px}
-.iconpick label{display:grid;justify-items:center;gap:6px;cursor:pointer;font-size:13px;color:var(--ink-2)}
+/* Theme and app icon in Profiel: a picture per choice, the chosen one has a ring and a bold name */
+.iconpick{display:flex;flex-wrap:wrap;gap:20px;padding:10px 6px 4px}
+.iconpick label{display:grid;justify-items:center;gap:14px;min-width:56px;cursor:pointer;font-size:13px;color:var(--ink-2)}
 .iconpick input{position:absolute;opacity:0;width:1px;height:1px}
-.iconpick img{display:block;border-radius:14px;outline:3px solid transparent;outline-offset:3px;box-shadow:var(--shadow-sm)}
-.iconpick input:checked+img{outline-color:var(--accent)}
-.iconpick input:checked~span{font-weight:700;color:var(--ink)}
-.iconpick input:focus-visible+img{outline-color:var(--ink)}
+.themepic{display:grid;place-items:center;width:56px;height:56px;background:var(--surface-3);color:var(--ink)}
+.themepic svg{width:26px;height:26px}
+.themepic[data-pic="roze"] svg{fill:var(--accent);stroke:var(--accent)}
+.iconpick img{display:block}
+.iconpick :is(img,.themepic){border-radius:14px;outline:3px solid transparent;outline-offset:3px;box-shadow:var(--shadow-sm)}
+.iconpick input:checked+*{outline-color:var(--accent)}
+.iconpick input:checked~span:last-child{font-weight:700;color:var(--ink)}
+.iconpick input:focus-visible+*{outline-color:var(--ink)}
 
 /* segmented control (Weggeven / Zoeken, Lid / Beheerder) */
 .seg{position:relative;isolation:isolate;display:flex;background:var(--surface-2);border-radius:10px;padding:3px}
@@ -250,8 +279,6 @@ input[type=radio]{accent-color:var(--accent)}
 .form[data-kind="offer"] .only-wanted,.form[data-kind="wanted"] .only-offer{display:none}
 [data-source="own"] .only-typed,[data-source="typed"] .only-own{display:none}
 .form:has(input[name=mode][value=give]:checked) .only-trade{display:none}
-.form:has(input[name=role][value=admin]:checked) .only-member,
-.form:has(input[name=role][value=member]:checked) .only-admin{display:none}
 
 .check{display:flex;gap:10px;align-items:flex-start}
 .check input{margin-top:2px;width:auto}
@@ -266,8 +293,8 @@ input[type=radio]{accent-color:var(--accent)}
 .filter summary{list-style:none;display:flex;align-items:center;gap:8px;padding:12px 16px;font-weight:600;font-size:14px;cursor:pointer}
 .filter summary::-webkit-details-marker{display:none}
 .filter summary::after{content:"";width:8px;height:8px;border:solid var(--muted);border-width:0 2px 2px 0;
-  transform:rotate(45deg) translateY(-2px);margin-left:auto;transition:transform .15s}
-.filter details[open] summary::after{transform:rotate(225deg) translateY(-2px)}
+  transform:rotate(45deg) translateY(-2px);margin-left:auto}
+.filter details[open]:not([data-closing]) summary::after{transform:rotate(225deg) translateY(-2px)}
 .filter .count{font-weight:500;color:var(--muted);font-size:13px}
 .filter summary .linkish{font-size:13px;margin-left:auto}
 .filter summary .linkish+*{margin-left:0}
@@ -301,14 +328,13 @@ input[type=radio]{accent-color:var(--accent)}
    Tap to go there, × to close; the thin line shows how long it stays. */
 .toast{position:fixed;z-index:5;left:12px;right:12px;bottom:calc(var(--tabbar) + 10px + env(safe-area-inset-bottom,0px));
   max-width:400px;margin:0 auto;overflow:hidden;background:var(--surface);border:1px solid var(--line);
-  border-radius:var(--r);box-shadow:var(--shadow);animation:rise .2s ease-out}
+  border-radius:var(--r);box-shadow:var(--shadow);animation:rise var(--t) var(--ease)}
 .toast a{display:block;padding:10px 48px 10px 14px;color:inherit;text-decoration:none;font-size:14px}
 .toast::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--accent);opacity:.5;
   transform-origin:left;animation:run-out 6s linear forwards}
 @keyframes rise{from{transform:translateY(8px);opacity:0}}
 @keyframes run-out{to{transform:scaleX(0)}}
 @media (min-width:768px){ .toast{bottom:16px} } /* the tabs are at the top there */
-@media (prefers-reduced-motion:reduce){ .toast{animation:none} .toast::after{display:none} }
 .sg .toast{position:relative}
 .notif{display:block;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;
   color:inherit;text-decoration:none;font-size:14px}
@@ -318,7 +344,6 @@ input[type=radio]{accent-color:var(--accent)}
 .notif-row .notif{padding-right:48px}
 .notif-x{position:absolute;top:2px;right:2px;width:44px;height:44px;background:none;border:0;
   color:var(--muted);font-size:22px;line-height:1;cursor:pointer}
-.notif-x:hover{color:var(--ink)}
 .newhere{position:relative;margin-top:12px;background:var(--accent-soft);
   border:1px solid var(--accent-line);border-radius:var(--r)}
 .newhere a{display:block;padding:12px 48px 12px 14px;color:inherit;text-decoration:none;font-size:14px}
@@ -327,21 +352,56 @@ input[type=radio]{accent-color:var(--accent)}
 form.wipe{margin-top:8px}
 .toolbar{display:flex;justify-content:flex-end;margin-top:8px}
 
-/* ---------------------------------------------------------------- beheer */
-.sechead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
-.sechead h2{margin-bottom:0}
-.tight{margin-top:4px}
-.lead{font-size:14px;color:var(--ink-2)}
-.howto{margin:0;padding:10px 14px 10px 30px;border-radius:var(--r-sm);background:var(--accent-soft);
-  color:var(--ink-2);font-size:13px;display:grid;gap:2px}
-.step{margin:10px 0 0;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
-  color:var(--tint-ink,var(--accent))}
-.zaal{display:grid;gap:10px;padding:14px;border:1px solid var(--accent-line);border-left:4px solid var(--accent);
-  border-radius:var(--r-sm);background:var(--surface)}
-.zaal.everywhere{background:var(--accent-soft);border-left-style:dashed}
-.zaal-head{display:flex;gap:12px;align-items:flex-end;justify-content:space-between}
-.zaal-lbl{margin:0;font-size:12px;font-weight:600;color:var(--muted);display:grid;gap:4px;flex:1;max-width:18rem}
-.zaal-name{font-weight:700;font-size:16px;width:100%;color:var(--ink)}
+/* ---------------------------------------------------------------- profiel and beheer
+   A group is a small title and one card with a line per setting. Every line shows its value;
+   it opens in place (<details>, chevron down) or goes to its own page (<a>, chevron right). */
+.pagehead{margin-top:16px}
+.pagehead h2{font-size:22px}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:4px 0 -12px;padding:0 8px 0 4px;color:var(--accent);
+  font-size:14px;font-weight:600;text-decoration:none}
+.back .chev{margin:0;border-color:currentColor;transform:rotate(135deg)}
+.group{margin-top:20px}
+.group>h3{margin:0 0 6px;padding:0 2px;font-size:13px;font-weight:700;color:var(--ink-2)}
+.group>.meta,.spaced{margin:6px 2px 0}
+.spaced{margin-top:20px}
+.rows{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
+.rows>*+*{border-top:1px solid var(--line)}
+.rows details{scroll-margin-top:120px}
+.row,.rows summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:8px 14px;color:inherit;
+  text-decoration:none;list-style:none}
+.rows summary::-webkit-details-marker{display:none}
+a.row:focus-visible,.rows summary:focus-visible{outline-offset:-2px;border-radius:var(--r)}
+.what{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}
+.what b{font-weight:600}
+.what>.pill{justify-self:start;margin:3px 0} /* a role: on its own line, under the name */
+.what b .meta{font-weight:400}
+.rows summary .chev{transform:rotate(45deg)}
+.rows details[open]:not([data-closing])>summary .chev{transform:rotate(-135deg)}
+.rows details.danger>summary b{color:var(--bad)}
+.inside{display:grid;gap:12px;padding:4px 14px 16px}
+.rows>.inside{padding-top:14px}
+.choices{display:grid}
+.choices .check{min-height:44px;align-items:center}
+.choices .check input{margin:0;min-height:0}
+.rows .btn,.copyrow .btn,.rows .linkish,.search .btn,.savebar .btn,.mails .btn,.mails .linkish{min-height:44px}
+.linkrow{display:flex;align-items:center;gap:12px;padding:6px 14px;min-height:56px}
+.linkrow.dim{color:var(--muted)}
+.savebar{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:10px 14px}
+/* Saving a long form stays in sight, just above the tabs. */
+.savebar.sticky{position:sticky;bottom:calc(var(--tabbar) + 8px + env(safe-area-inset-bottom,0px));z-index:4;margin-top:16px;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+@media (min-width:768px){ .savebar.sticky{bottom:12px} } /* the tabs are at the top there */
+.search{display:flex;gap:8px;margin-top:12px}
+.stack:has(input[name=role][value=admin]:checked) .only-member,
+.stack:has(input[name=role][value=member]:checked) .only-admin{display:none}
+/* Planningmail: a switch between the two mails. Browsers without :has() show both, with titles. */
+.mails h3{margin:0;font-size:15px}
+@supports selector(:has(*)){
+  .mails h3{display:none}
+  .mails:has(input[name=show][value=one]:checked) .mail-two,
+  .mails:has(input[name=show][value=two]:checked) .mail-one{display:none}
+}
+.zaal-name{margin-top:6px;font-weight:700;font-size:16px;color:var(--ink)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .chip{display:inline-flex;align-items:center;min-height:38px;padding:0 4px 0 13px;border:1px solid var(--accent-line);
   border-radius:999px;background:var(--accent-soft);color:var(--tint-ink,var(--accent))}
@@ -350,7 +410,6 @@ form.wipe{margin-top:8px}
 .chip input:focus{box-shadow:none}
 .chip-x{width:30px;height:30px;border:0;border-radius:50%;background:none;color:inherit;font-size:19px;
   line-height:1;cursor:pointer;opacity:.7}
-.chip-x:hover{background:var(--surface);opacity:1}
 .chip-new{width:auto;min-width:9.5rem;min-height:38px;padding:0 14px;border:1.5px dashed var(--accent);border-radius:999px;
   background:transparent;color:var(--tint-ink,var(--accent))}
 .chip-new::placeholder{color:var(--tint-ink,var(--accent));opacity:.8;font-weight:600}
@@ -358,21 +417,22 @@ form.wipe{margin-top:8px}
   margin-top:8px}
 .js .nojs{display:none}
 
-.table{width:100%;border-collapse:collapse;font-size:14px}
-.table th,.table td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-.table th{font-size:12px;color:var(--muted);font-weight:600}
-.table tr.dim td{color:var(--muted)}
-.table-wrap{overflow-x:auto}
-.members{list-style:none;margin:0;padding:0;display:grid}
-.members li{display:grid;gap:4px;padding:10px 0;border-bottom:1px solid var(--line)}
-.members li:last-child{border-bottom:0}
-.mhead{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.placeholders summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.placeholders summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600;color:var(--ink-2)}
 .placeholders dl{margin:8px 0 0;display:grid;gap:4px;font-size:13px}
 .placeholders dl div{display:flex;gap:8px}
 .placeholders dt{flex:none;min-width:96px}
 .placeholders dd{margin:0;color:var(--muted)}
 code{font:12px var(--f-mono);background:var(--surface-2);padding:1px 5px;border-radius:4px}
+
+/* Help: numbered steps, and a word with what it means */
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:step}
+.steps li{position:relative;min-height:26px;padding:2px 0 0 38px;counter-increment:step}
+.steps li::before{content:counter(step);position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;
+  background:var(--accent-soft);color:var(--tint-ink,var(--accent));font-size:13px;font-weight:700;line-height:26px;text-align:center}
+.terms{margin:0;display:grid;gap:2px}
+.terms dt{font-weight:600}
+.terms dd{margin:0 0 10px;color:var(--ink-2)}
+.terms dd:last-child{margin-bottom:0}
 
 /* ---------------------------------------------------------------- misc pages */
 .narrow{max-width:440px;margin-inline:auto}
@@ -382,12 +442,6 @@ footer.foot{margin-top:28px;font-size:13px;display:flex;flex-wrap:wrap;gap:6px 1
 footer.foot a,footer.foot .linkish{font-size:13px;font-weight:500;color:var(--muted);padding:0;
   text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
 
-/* smooth full page loads (Safari 18.2+, Chrome 126+); tab switches swap in place via app.js */
-@view-transition{navigation:auto}
-header.top{view-transition-name:header}
-.tabbar{view-transition-name:tabbar}
-::view-transition-old(root),::view-transition-new(root){animation-duration:.12s}
-@media (prefers-reduced-motion:reduce){ @view-transition{navigation:none} }
 @media (max-width:360px){ .day{font-size:16px} .time{margin-left:6px;font-size:13px} }
 
 /* swaps: what a reactor offers (owner's list) and the two shifts of a completed swap */
@@ -403,7 +457,7 @@ header.top{view-transition-name:header}
 [data-theme="roze"]{
   --bg:#fffbfa; --surface:#fff; --surface-2:#fcf6f8; --surface-3:#f6e9ee; --line:#f1e2e8;
   --ink:#2a2326; --ink-2:#4a4045; --muted:#766a71;
-  --nav:#f9e1ea; --nav-ink:#2a2326;
+  --switch-off:#d3b3bf; --nav:#f9e1ea; --nav-ink:#2a2326;
   --accent:#a8506d; --accent-ink:#fff; --accent-soft:#fbeaf0; --accent-line:#f0d0db; --tint-ink:#8e3c5a;
   --ok:#8e3c5a; --ok-bg:#f9e4ec; --warn:#85561a; --warn-bg:#fbf1dc; --bad:#a3352e; --bad-bg:#fde4e1;
   --swap:#e8b04f; --swap-ink:#7a4c00; --swap-bg:#fff7e8;
@@ -415,6 +469,8 @@ header.top{view-transition-name:header}
 [data-theme="roze"] .shift[open],
 [data-theme="roze"] .shift.deal,
 [data-theme="roze"] .form,
+[data-theme="roze"] .rows,
+[data-theme="roze"] .savebar.sticky,
 [data-theme="roze"] .notif,
 [data-theme="roze"] .filter,
 [data-theme="roze"] details.filter{border-color:transparent}
@@ -425,7 +481,6 @@ header.top{view-transition-name:header}
 [data-theme="roze"] .btn.secondary{color:var(--tint-ink)}
 /* Bevestigen: white with a pink edge instead of green */
 [data-theme="roze"] .btn.ok{background:var(--surface);border-color:var(--accent);color:var(--tint-ink)}
-[data-theme="roze"] .btn.ok:hover{background:var(--accent-soft)}
 [data-theme="roze"] .tabbar{border-top-color:var(--line)}
 [data-theme="roze"] .tabbar a[aria-current="page"]{color:var(--tint-ink)}
 [data-theme="roze"]{accent-color:var(--accent)}
@@ -436,7 +491,8 @@ header.top{view-transition-name:header}
 /* ---------------------------------------------------------------- style guide
    Only used by docs/styleguide.html: lays the three themes out side by side. */
 body.sg{padding-bottom:0;background:var(--surface-2)}
-.sg header.top,.sg .tabbar{position:static;view-transition-name:none}
+.sg header.top,.sg .tabbar{position:static}
+.sg :is(header.top,.tabbar,.envbanner){view-transition-name:none}
 .sg .tabbar{justify-content:flex-start;overflow-x:auto} .sg .tabbar a{padding:0 10px}
 .sg-intro{max-width:none;padding-top:20px;padding-bottom:20px}
 .sg-intro h1{font-size:24px;margin-bottom:8px}
@@ -459,29 +515,110 @@ body.sg{padding-bottom:0;background:var(--surface-2)}
 .sg-swatch.swap i{background:var(--swap)}
 
 /* ---------------------------------------------------------------- motion
-   Short and subtle, and only for people who haven't asked their phone for less motion.
-   app.js slides the tab marker from the old tab to the new one (it can't be done in CSS,
-   because a tab switch swaps the whole page). */
+   One system for everything you can tap. The tokens: --t-press (finger down), --t (a colour, a
+   switch, something opening), --t-page (a page sliding in), all with the same --ease.
+   - Down: small things shrink a little, cards slightly, lines tint, text links dim. Never the
+     browser's own grey box.
+   - Chosen: the colour fades in.
+   - Pages: only a page that belongs under another one (Beheer, Leden) slides in from the right and
+     back out. The tabs lie side by side and move a little towards their side. Pages that stand on
+     their own (Profiel, Beheer, Help, Meldingen) replace what's there: it fades out, they come up
+     in its place. Everything else cross-fades. app.js says which one in <html data-nav>.
+   People who asked their phone for less motion get the fades, without anything moving. */
+html{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.btn,.iconbtn,.tabbar a,.seg label,.typepick label,.week label,.alltypes{-webkit-user-select:none;user-select:none}
+
+.btn,.iconbtn,.bell,.notif-x,.chip,.chip-x,.status,.linkish,a,summary,.shift,.notif,.newhere,.check,.alltypes,
+.alltypes input,.alltypes input::before,.typepick span,.week span,.iconpick img,.themepic,.seg span,.tabbar svg,.chev,
+.filter summary::after,select,input,textarea{
+  transition:background-color var(--t) var(--ease),border-color var(--t) var(--ease),color var(--t) var(--ease),
+    outline-color var(--t) var(--ease),box-shadow var(--t) var(--ease),opacity var(--t) var(--ease),
+    transform var(--t) var(--ease)}
+.ordinary{transition:grid-template-rows var(--t) var(--ease),margin-top var(--t) var(--ease),
+  opacity var(--t) var(--ease),visibility var(--t)}
+
+/* finger down: quick in, slower out */
+:is(a,button,summary,label):active,:is(a,button,summary,label):active *,.shift:has(>summary:active){
+  transition-duration:var(--t-press)}
+a.row:active,summary:active,.choices .check:active{background:var(--accent-soft)}
+.shift>summary{border-radius:calc(var(--r) - 1px)}
+.filter summary{border-radius:var(--r)}
+.linkish:active,.back:active,.brand:active,.name:active,.foot a:active,.newhere a:active,.toast a:active,
+.seg label:active span{opacity:.55}
+@media (hover:hover){ /* a phone keeps "hover" on what you tapped last, so only with a mouse */
+  a.row:hover,.rows summary:hover{background:var(--surface-2)}
+  a.row:active,.rows summary:active{background:var(--accent-soft)}
+  .notif-x:hover{color:var(--ink)}
+  .chip-x:hover{background:var(--surface);opacity:1}
+  .admin-del .linkish.danger:hover{color:var(--bad)}
+  [data-theme="roze"] .btn.ok:hover{background:var(--accent-soft)}
+}
+
+/* pages (Safari 18+, Chrome): app.js for links, the browser itself after sending a form */
+@view-transition{navigation:auto}
+header.top{view-transition-name:header}
+.tabbar{view-transition-name:tabbar}
+.envbanner{view-transition-name:env}
+::view-transition{background:var(--bg);pointer-events:none}
+::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){
+  animation-duration:var(--t);animation-timing-function:var(--ease)}
+/* the header and the tabs stay where they are while the page moves */
+[data-nav]::view-transition-old(header),[data-nav]::view-transition-old(tabbar),
+[data-nav]::view-transition-old(env){display:none}
+[data-nav]::view-transition-new(header),[data-nav]::view-transition-new(tabbar),
+[data-nav]::view-transition-new(env){animation:none}
+
+@media (prefers-reduced-motion:reduce){
+  ::view-transition-group(*){animation:none}
+  .toast::after{display:none}
+}
 @media (prefers-reduced-motion:no-preference){
-  .btn,.typepick span,.week span,.chip,.status,.tabbar a,.seg span,select,input,textarea{
-    transition:background-color .15s ease,border-color .15s ease,color .15s ease,box-shadow .15s ease}
-  .btn:active{transition-duration:.05s}
-  .seg::before{transition:transform .25s cubic-bezier(.2,.8,.2,1)}
-  .tabbar a[aria-current="page"] svg{animation:pill-in .25s ease-out}
-  .flash,.newhere{animation:reveal .25s ease-out}
+  :is(.btn,.iconbtn,.bell,.notif-x,.chip-x):active,:is(.typepick,.week) label:active span,
+  .iconpick label:active :is(img,.themepic),.tabbar a:active svg{transform:scale(.94)}
+  .shift:has(>summary:active),.notif:active,.alltypes:active{transform:scale(.985)}
+  .btn[aria-disabled="true"]:active{transform:none}
+
+  .shift.is-new{animation:arrive 2.5s ease-out}
+  .seg::before{transition:transform var(--t) var(--ease)}
+  .tabbar a[aria-current="page"] svg{animation:pill-in var(--t) var(--ease)}
+  .flash,.newhere{animation:reveal var(--t) var(--ease)}
+  .chip.is-new{animation:pop var(--t) var(--ease)}
   /* Geven / Nemen and the other in-place switches: the fields that appear fade in. */
-  .form :is(.only-offer,.only-wanted,.only-trade,.only-own,.only-typed){animation:reveal .2s ease-out}
-  /* Opening a <details> (filter, shift card, forms): browsers that can animate to "auto"
-     height slide it open and shut; the others (Safari for now) fade the contents in. */
+  .form :is(.only-offer,.only-wanted,.only-trade,.only-own,.only-typed){animation:reveal var(--t) var(--ease)}
+  /* Opening a <details> (filter, shift card, a line): browsers that can animate to "auto" height
+     slide it open and shut here; app.js does it for the others (Safari). */
   @supports (interpolate-size:allow-keywords){
     :root{interpolate-size:allow-keywords}
     details::details-content{block-size:0;overflow-y:clip;
-      transition:block-size .25s cubic-bezier(.2,.8,.2,1),content-visibility .25s allow-discrete}
+      transition:block-size var(--t) var(--ease),content-visibility var(--t) allow-discrete}
     details[open]::details-content{block-size:auto}
   }
-  @supports not (interpolate-size:allow-keywords){
-    details[open]>:not(summary){animation:reveal .22s ease-out}
-  }
+
+  [data-nav]::view-transition-old(root),[data-nav]::view-transition-new(root){mix-blend-mode:normal}
+  [data-nav="next"]::view-transition-old(root),[data-nav="prev"]::view-transition-old(root),
+  [data-nav="switch"]::view-transition-old(root){animation:fade-out .1s linear both}
+  [data-nav="next"]::view-transition-new(root){animation:from-right var(--t) var(--ease) both}
+  [data-nav="prev"]::view-transition-new(root){animation:from-left var(--t) var(--ease) both}
+  [data-nav="switch"]::view-transition-new(root){animation:come-up var(--t) var(--ease) .06s both}
+  [data-nav="forward"]::view-transition-old(root){animation:under-out var(--t-page) var(--ease) both}
+  [data-nav="forward"]::view-transition-new(root){animation:over-in var(--t-page) var(--ease) both}
+  [data-nav="back"]::view-transition-old(root){animation:over-out var(--t-page) var(--ease) both;z-index:1}
+  [data-nav="back"]::view-transition-new(root){animation:under-in var(--t-page) var(--ease) both}
+}
+/* A whole screen sliding by is too much on a wide one: move a little, like the tabs. */
+@media (min-width:768px) and (prefers-reduced-motion:no-preference){
+  [data-nav="forward"]::view-transition-old(root),[data-nav="back"]::view-transition-old(root){animation:fade-out .1s linear both}
+  [data-nav="forward"]::view-transition-new(root){animation:from-right var(--t) var(--ease) both}
+  [data-nav="back"]::view-transition-new(root){animation:from-left var(--t) var(--ease) both}
 }
 @keyframes reveal{from{opacity:0;transform:translateY(-4px)}}
+@keyframes pop{from{opacity:0;transform:scale(.8)}}
 @keyframes pill-in{from{background-color:transparent}}
+@keyframes fade-out{to{opacity:0}}
+@keyframes from-right{from{opacity:0;transform:translateX(28px)}}
+@keyframes from-left{from{opacity:0;transform:translateX(-28px)}}
+@keyframes come-up{from{opacity:0;transform:scale(.97)}}
+@keyframes over-in{from{transform:translateX(100%)}}
+@keyframes over-out{to{transform:translateX(100%)}}
+@keyframes under-out{to{transform:translateX(-28%);opacity:.6}}
+@keyframes under-in{from{transform:translateX(-28%);opacity:.6}}

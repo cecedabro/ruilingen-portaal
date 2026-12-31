@@ -1,4 +1,7 @@
-"""Your profile ("Profiel"): name, preferences, notification email, devices, deleting it."""
+"""Your profile ("Profiel"): name, preferences, notification email, devices, deleting it.
+
+Everything redirects to the top of the page, where the message is and the lines show the new
+values; only a fresh device link opens its own line."""
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, Request
 from fastapi.responses import HTMLResponse
@@ -40,16 +43,29 @@ def account(request: Request, user=Depends(require_user), db=Depends(get_db)):
 def save(
     request: Request,
     name: str = Form(""),
-    email_notifications: bool = Form(False),
     user=Depends(require_user),
     db=Depends(get_db),
 ):
     try:
-        run_write(db, members.save_profile, user, name, email_notifications)
+        run_write(db, members.rename, user, name)
     except UserError as e:
         flash(request, str(e), "error")
         return redirect("/account")
-    flash(request, "Opgeslagen.")
+    flash(request, "Naam opgeslagen.")
+    return redirect("/account")
+
+
+@router.post("/account/mail")
+def switch_mail(
+    request: Request,
+    on: bool = Form(...),
+    user=Depends(require_user),
+    db=Depends(get_db),
+):
+    """Mail about reactions on or off. The form says which, so tapping twice changes nothing."""
+    user.email_notifications = on
+    db.commit()
+    flash(request, f"Mail bij een reactie {'aangezet' if on else 'uitgezet'}.")
     return redirect("/account")
 
 
@@ -68,10 +84,10 @@ def save_preferences(
         members.set_preferences(user, keep_deals, keep_read, start_page)
     except UserError as e:
         flash(request, str(e), "error")
-        return redirect("/account#voorkeuren")
+        return redirect("/account")
     db.commit()
     flash(request, "Voorkeuren opgeslagen.")
-    response = redirect("/account#voorkeuren")
+    response = redirect("/account")
     if theme in THEMES:  # per device, like the moon button in the header
         response.set_cookie(
             "theme",
@@ -108,12 +124,12 @@ def set_email(
         link = logins.request_email_change(db, settings, user, email)
     except UserError as e:
         flash(request, str(e), "error")
-        return redirect("/account#email")
+        return redirect("/account")
     send_queued(db, background)
     flash(request, "Bevestiging verstuurd. Klik op de link in de mail om het adres te bevestigen.")
     if settings.dev_mode:
         flash(request, f"Ontwikkelmodus: {link}")
-    return redirect("/account#email")
+    return redirect("/account")
 
 
 TEST_MAILS = 3  # per person per 10 minutes (ratelimit.WINDOW)
@@ -125,7 +141,7 @@ def test_email(request: Request, user=Depends(require_user), db=Depends(get_db))
     check that mail arrives (and isn't in spam) before you rely on it."""
     settings = get_settings()
     if not settings.mail_enabled or not user.email:
-        return redirect("/account#email")
+        return redirect("/account")
     key = f"user:{user.id}"
     try:
         ratelimit.check(db, "testmail", key, limit=TEST_MAILS)
@@ -135,7 +151,7 @@ def test_email(request: Request, user=Depends(require_user), db=Depends(get_db))
             "Je hebt net al een paar testmails gestuurd. Probeer het over 10 minuten opnieuw.",
             "error",
         )
-        return redirect("/account#email")
+        return redirect("/account")
     ratelimit.record_failure(db, "testmail", key)  # every test mail counts, sent or not
     sent = mail.send_checked(
         settings,
@@ -152,7 +168,7 @@ def test_email(request: Request, user=Depends(require_user), db=Depends(get_db))
         )
     else:
         flash(request, "De testmail kon niet worden verstuurd. Probeer het later opnieuw.", "error")
-    return redirect("/account#email")
+    return redirect("/account")
 
 
 @router.post("/account/email/remove")
@@ -160,7 +176,7 @@ def remove_email(request: Request, user=Depends(require_user), db=Depends(get_db
     """Delete the address from the database (and any unconfirmed attempt)."""
     logins.remove_email(db, user)
     flash(request, "Je e-mailadres is verwijderd.")
-    return redirect("/account#email")
+    return redirect("/account")
 
 
 @router.post("/account/device-link")
@@ -168,7 +184,7 @@ def device_link(request: Request, user=Depends(require_user), db=Depends(get_db)
     """A one-time link to open on another device (shown once, on this page)."""
     link = logins.make_link(db, get_settings(), user)
     request.session["device_link"] = link
-    return redirect("/account")
+    return redirect("/account#apparaat")
 
 
 @router.post("/account/logout-everywhere")

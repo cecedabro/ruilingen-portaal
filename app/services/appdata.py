@@ -34,6 +34,12 @@ def get_value(db: Session, key: str) -> str | None:
 
 def set_value(db: Session, key: str, value: str | None) -> None:
     """Store a value; `None` removes it (back to the default)."""
+    put_value(db, key, value)
+    db.commit()
+
+
+def put_value(db: Session, key: str, value: str | None) -> None:
+    """The same without committing, for use inside `run_write`."""
     row = db.get(AppSetting, key)
     if value is None:
         if row is not None:
@@ -42,7 +48,6 @@ def set_value(db: Session, key: str, value: str | None) -> None:
         db.add(AppSetting(key=key, value=value))
     else:
         row.value = value
-    db.commit()
 
 
 class Workplace(str):

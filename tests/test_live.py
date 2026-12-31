@@ -26,7 +26,9 @@ def two():
 
 
 def cards(client, query=""):
-    return dict(client.get(f"/live/aangeboden{query}").json()["cards"])
+    """The cards on a live board by listing id."""
+    rows = client.get(f"/live/aangeboden{query}").json()["cards"]
+    return {int(key): stamp for key, stamp in rows}
 
 
 def test_a_new_shift_and_a_reaction_reach_someone_elses_open_board(always_fresh, two):

@@ -8,7 +8,8 @@ from app.db import SessionLocal
 from app.models import (
     Listing,
 )
-from app.services.board import BoardFilter
+from app.services.board import BoardFilter, places
+from app.shifts import DEFAULT_TYPES
 from tests.helpers import (
     TODAY,
     offer,
@@ -38,8 +39,6 @@ def test_board_filters(people):
 
 
 def test_posting_order_is_per_day(people):
-    from app.services.board import posting_ranks
-
     _, d = people["daan"]
     _, n = people["noor"]
     offer(d, 9, "H", note="other-day")  # posted first, but on a different day
@@ -55,8 +54,8 @@ def test_posting_order_is_per_day(people):
     assert ">#2<" in s_client.get("/aangeboden?soort=HG").text  # filtering doesn't renumber
 
     with SessionLocal() as db:
-        ranks = posting_ranks(list(db.scalars(select(Listing))))
-    assert sorted(ranks.values()) == [1, 1, 2]
+        ranks = [p.rank for p in places(list(db.scalars(select(Listing))))]
+    assert sorted(ranks) == [1, 1, 2]
 
 
 def test_board_is_ordered_by_date_then_posting_order(people):
@@ -138,7 +137,7 @@ def test_filter_from_a_time(people):
 
 
 def test_time_filter_on_requests_without_times():
-    flt = BoardFilter.parse(vanaf="17:00")
+    flt = BoardFilter.parse(DEFAULT_TYPES, vanaf="17:00")
     day = TODAY + timedelta(days=1)
     assert flt.matches(Listing(date=day, daypart="avond"))  # avond starts 18:00
     assert not flt.matches(Listing(date=day, daypart="middag"))

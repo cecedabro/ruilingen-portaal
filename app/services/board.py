@@ -18,9 +18,8 @@ from app.models import (
     User,
 )
 from app.services.listings import Deal
-from app.shifts import DAYPARTS, is_time
+from app.shifts import DAYPARTS, ShiftTypes, filter_keys, is_time
 
-FILTER_LETTERS = ("H", "G", "C", "P", "R", "I")  # "H" matches H, HG, PGH, ...; "I" = Inwerk
 MAX_PICKER_WEEKS = 8
 
 
@@ -40,20 +39,44 @@ def _not_started(listings, now: datetime) -> list[Listing]:
     return [lst for lst in listings if lst.info.starts_at > now]
 
 
-def open_listings(
-    db: Session, kind: Kind, now: datetime, *, by_start_time: bool = False
-) -> list[Listing]:
-    """Open listings that haven't started yet. Per day, whoever posted first comes first (the
-    #1, #2, ... badges); with `by_start_time` a day is ordered by shift time instead."""
+def open_listings(db: Session, kind: Kind, now: datetime) -> list[Listing]:
+    """Open listings that haven't started yet, by day and then by who posted first."""
     stmt = select(Listing).where(
         Listing.kind == kind, Listing.status == ListingStatus.OPEN, Listing.date >= now.date()
     )
     items = _not_started(db.scalars(_with_people(stmt)), now)
-    if by_start_time:
-        items.sort(key=lambda lst: (lst.date, lst.info.sort_key, lst.created_at, lst.id))
-    else:
-        items.sort(key=lambda lst: (lst.date, lst.created_at, lst.id))
+    items.sort(key=lambda lst: (lst.date, lst.created_at, lst.id))
     return items
+
+
+@dataclass(frozen=True)
+class Place:
+    """A listing's place on a board, with its number."""
+
+    listing: Listing
+    rank: int  # #1, #2, ...: order of posting among the listings of this day
+
+    @property
+    def key(self) -> str:
+        """Unique on the page."""
+        return str(self.listing.id)
+
+
+def places(listings: list[Listing], *, by_start_time: bool = False) -> list[Place]:
+    """The board in order: per day, whoever posted first (colleagues care who was first for
+    *their* day); with `by_start_time` a day is ordered by shift time instead. Computed before
+    filtering, so a filter never changes a number."""
+    seen: dict[date, int] = {}
+    found = []
+    for lst in sorted(listings, key=lambda lst: (lst.created_at, lst.id)):
+        seen[lst.date] = rank = seen.get(lst.date, 0) + 1
+        found.append(Place(lst, rank))
+
+    def order(place: Place):
+        start = place.listing.info.sort_key if by_start_time else ""
+        return (place.listing.date, start, place.rank)
+
+    return sorted(found, key=order)
 
 
 def my_open_offers(db: Session, user: User, now: datetime) -> list[Listing]:
@@ -67,17 +90,6 @@ def my_open_offers(db: Session, user: User, now: datetime) -> list[Listing]:
     items = _not_started(db.scalars(stmt), now)
     items.sort(key=lambda lst: (lst.date, lst.info.sort_key))
     return items
-
-
-def posting_ranks(listings: list[Listing]) -> dict[int, int]:
-    """#1, #2, ...: order of posting among the shifts of the same day (colleagues care who was
-    first for *their* day). Computed before filtering, so a filter never changes a number."""
-    seen_per_day: dict[date, int] = {}
-    ranks = {}
-    for lst in sorted(listings, key=lambda lst: (lst.created_at, lst.id)):
-        seen_per_day[lst.date] = seen_per_day.get(lst.date, 0) + 1
-        ranks[lst.id] = seen_per_day[lst.date]
-    return ranks
 
 
 def deal_still_shown(deal: Deal, user: User, now: datetime) -> bool:
@@ -130,7 +142,7 @@ class BoardFilter:
     """Board filters as they come from the query string; empty means "no filter". Unknown
     values are dropped, so a hand-edited URL can't break the page."""
 
-    soort: str = ""
+    soort: str = ""  # a letter ("H" finds H, HG, PGH, ...) or a word ("Inwerk")
     dagdeel: str = ""
     zaal: str = ""
     vrij: str = ""  # "vrij" = nobody reacted yet, "bezet" = someone did
@@ -138,13 +150,15 @@ class BoardFilter:
     vanaf: str = ""  # "17:00": only shifts that start at or after this time
 
     @classmethod
-    def parse(cls, soort="", dagdeel="", zaal="", vrij="", dagen=(), vanaf="") -> "BoardFilter":
+    def parse(
+        cls, types: ShiftTypes, soort="", dagdeel="", zaal="", vrij="", dagen=(), vanaf=""
+    ) -> "BoardFilter":
         days = set()
         for value in list(dagen)[: 7 * MAX_PICKER_WEEKS]:
             with contextlib.suppress(ValueError):
                 days.add(date.fromisoformat(value))
         return cls(
-            soort=soort if soort in FILTER_LETTERS else "",
+            soort=soort if soort in types.filters else "",
             dagdeel=dagdeel if dagdeel in DAYPARTS else "",
             zaal=" ".join(zaal.split())[:60],
             vrij=vrij if vrij in ("vrij", "bezet") else "",
@@ -157,10 +171,10 @@ class BoardFilter:
         return any((self.soort, self.dagdeel, self.zaal, self.vrij, self.dagen, self.vanaf))
 
     def matches(self, listing: Listing) -> bool:
-        types = (listing.shift_type or "") + "".join(listing.wanted_type_list)
+        types = [listing.shift_type] if listing.shift_type else listing.wanted_type_list
         taken = bool(listing.pending_reactions)
         return not (
-            (self.soort and self.soort not in types)
+            (self.soort and not any(self.soort in filter_keys(t) for t in types))
             or (self.dagdeel and listing.info.part_of_day != self.dagdeel)
             or (self.zaal and (listing.hall or "").lower() != self.zaal.lower())
             or (self.vrij == "vrij" and taken)
@@ -178,8 +192,8 @@ class BoardFilter:
             return True
         return info.sort_key >= self.vanaf
 
-    def apply(self, listings: list[Listing]) -> list[Listing]:
-        return [lst for lst in listings if self.matches(lst)]
+    def apply(self, items: list[Place]) -> list[Place]:
+        return [place for place in items if self.matches(place.listing)]
 
 
 # ---------------------------------------------------------------- day picker

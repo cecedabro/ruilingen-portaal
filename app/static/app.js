@@ -1,6 +1,12 @@
 // Small extras; every page also works without this file.
 "use strict";
 document.documentElement.classList.add("js");
+// iOS only shows :active (how everything looks under your finger, style.css) if somebody listens.
+document.addEventListener("touchstart", function () {}, { passive: true });
+// Which release this page came from (/assets/<version>/app.js). The server refuses a page to swap
+// in for any other one (409), so it's loaded in full: new HTML never ends up with old styling.
+var VERSION = (document.currentScript.src.match(/\/assets\/([^/]+)\//) || [])[1] || "";
+var EASE = "cubic-bezier(.32,.72,0,1)", T = 220; // as --ease and --t in style.css
 
 // ------------------------------------------------------------ per-page wiring (re-run after a swap)
 function init(root) {
@@ -38,6 +44,11 @@ function init(root) {
         html.dataset.theme = next;
         syncThemeColor();
       }
+      // On Profiel: keep "Thema" in step, or saving that form would put the old theme back.
+      var radio = document.querySelector('input[name=theme][value="' + next + '"]');
+      var shown = document.querySelector("[data-theme-name]");
+      if (radio) radio.checked = true;
+      if (radio && shown) shown.textContent = radio.closest("label").textContent.trim();
       document.cookie = "theme=" + next + "; max-age=31536000; path=/; samesite=lax" + secure;
       btn.setAttribute("aria-label", LABEL[next]);
       btn.title = LABEL[next];
@@ -81,6 +92,16 @@ function init(root) {
     hall.addEventListener("change", filter);
     filter();
   });
+  // "Alle diensten behalve R en Inwerk": what you tick yourself is no longer left out.
+  root.querySelectorAll("[data-special]").forEach(function (box) {
+    var label = box.closest(".types").querySelector("[data-without]");
+    box.addEventListener("change", function () {
+      var left = Array.from(box.querySelectorAll("input:not(:checked)")).map(function (i) { return i.value; });
+      var last = left.pop();
+      label.hidden = !last;
+      if (last) label.textContent = "behalve " + (left.length ? left.join(", ") + " en " : "") + last;
+    });
+  });
   // Dagdeel on "Geven": fill in typical start/end times (still editable by hand).
   root.querySelectorAll("[data-daypart-fill]").forEach(function (box) {
     box.addEventListener("change", function (e) {
@@ -99,7 +120,7 @@ function init(root) {
     var hint = document.createElement("p");
     hint.className = "meta overnight-hint";
     hint.setAttribute("aria-live", "polite");
-    endEl.closest(".field").parentNode.after(hint);
+    (endEl.closest(".timerow") || endEl.closest(".field").parentNode).after(hint);
     function update() {
       var s = startEl.value, e = endEl.value, text = "";
       if (s && e && e < s) {
@@ -113,7 +134,7 @@ function init(root) {
     form.addEventListener("change", update);
     update();
   });
-  // Beheer, zalen en werkplekken: werkplekken are pills (each a text field, so tap to rename),
+  // Beheer, Zalen en tijden and Soorten: the names are pills (each a text field, so tap to rename),
   // × removes one, Enter in the dashed field adds one. Nothing is saved until Opslaan; without
   // JavaScript every pill is simply a text field and an empty one is dropped on save.
   root.querySelectorAll("form[data-venue]").forEach(function (form) {
@@ -122,17 +143,24 @@ function init(root) {
     var addBtn = form.querySelector("[data-add-zaal]");
     var added = 0;
     function touch() { if (dirty) dirty.hidden = false; }
+    // The closed line of a zaal says what's in it, also while you're still editing.
+    function retitle(block) {
+      if (!block) return;
+      var places = Array.from(block.querySelectorAll(".chip input")).map(function (i) { return i.value.trim(); }).filter(Boolean);
+      block.querySelector("[data-zaal-name]").textContent = block.querySelector(".zaal-name").value.trim() || "Nieuwe zaal";
+      block.querySelector("[data-zaal-places]").textContent = places.join(", ") || "nog geen werkplekken";
+    }
     function fit(input) { input.size = Math.max(4, input.value.length + 1); }
-    function makeChip(name, value) {
+    function makeChip(from, value) {
       var span = document.createElement("span");
-      span.className = "chip";
+      span.className = "chip is-new";
       var input = document.createElement("input");
-      input.name = name; input.value = value; input.maxLength = 60;
-      input.setAttribute("aria-label", "Werkplek");
+      input.name = from.name; input.value = value; input.maxLength = from.maxLength;
+      input.setAttribute("aria-label", from.placeholder.replace("+ ", ""));
       fit(input);
       var x = document.createElement("button");
       x.type = "button"; x.className = "chip-x"; x.textContent = "×";
-      x.setAttribute("aria-label", value + " verwijderen");
+      x.setAttribute("aria-label", value + " weghalen");
       span.append(input, x);
       return span;
     }
@@ -140,20 +168,27 @@ function init(root) {
     form.querySelectorAll(".chip-x, [data-remove-zaal]").forEach(function (b) { b.hidden = false; });
     var blank = template && template.firstElementChild.cloneNode(true);
     if (template) template.remove();
-    if (addBtn && blank) addBtn.hidden = false;
+    if (addBtn && blank) addBtn.parentNode.hidden = false;
     form.addEventListener("input", function (e) {
-      if (e.target.closest(".chip") ) fit(e.target);
+      if (e.target.closest(".chip")) fit(e.target);
+      retitle(e.target.closest("[data-zaal]"));
       touch();
     });
     form.addEventListener("click", function (e) {
       var x = e.target.closest(".chip-x");
-      if (x) { x.closest(".chip").remove(); touch(); return; }
+      if (x) {
+        var zaal = x.closest("[data-zaal]");
+        x.closest(".chip").querySelector("input").disabled = true; // gone for Opslaan right away
+        leave(x.closest(".chip"), function () { retitle(zaal); });
+        touch(); return;
+      }
       var rm = e.target.closest("[data-remove-zaal]");
       if (rm) {
         var block = rm.closest("[data-zaal]");
         var n = block.querySelectorAll(".chip").length;
         if (n && !window.confirm("Deze zaal met " + n + (n === 1 ? " werkplek" : " werkplekken") + " weghalen? Pas na Opslaan is het definitief.")) return;
-        block.remove(); touch(); return;
+        block.querySelectorAll("input").forEach(function (i) { i.disabled = true; });
+        leave(block); touch(); return;
       }
       if (e.target.closest("[data-add-zaal]")) {
         var fresh = blank.cloneNode(true);
@@ -161,6 +196,8 @@ function init(root) {
         fresh.querySelector("[name=hall_key]").value = key;
         fresh.querySelector(".chip-new").name = "places_" + key;
         fresh.querySelector("[data-remove-zaal]").hidden = false;
+        fresh.open = true;
+        retitle(fresh);
         addBtn.parentNode.before(fresh);
         fresh.querySelector(".zaal-name").focus();
         touch();
@@ -172,7 +209,7 @@ function init(root) {
       if (t.matches(".chip-new")) {
         e.preventDefault();
         var value = t.value.trim();
-        if (value) { t.parentNode.insertBefore(makeChip(t.name, value), t); t.value = ""; touch(); }
+        if (value) { t.parentNode.insertBefore(makeChip(t, value), t); t.value = ""; retitle(t.closest("[data-zaal]")); touch(); }
       } else if (t.matches(".chip input, .zaal-name")) {
         e.preventDefault();
         t.blur();
@@ -230,7 +267,7 @@ function init(root) {
 }
 
 // "Are you sure?" for destructive forms (data-confirm) and single buttons (data-confirm-click).
-// A link to one shift (#l42, e.g. after reacting) opens that card.
+// A link to one shift (#l42, e.g. after reacting) or one line (#email) opens it.
 function openTarget() {
   var el = location.hash && document.getElementById(location.hash.slice(1));
   if (el && el.tagName === "DETAILS") el.open = true;
@@ -246,10 +283,42 @@ document.addEventListener("click", function (e) {
   if (btn && !window.confirm(btn.dataset.confirmClick)) e.preventDefault();
 });
 
+// ------------------------------------------------------------ motion that CSS can't do
+// Fade something away, then remove it.
+function leave(el, done) {
+  function end() { el.remove(); if (done) done(); }
+  if (!el.animate || !el.isConnected) return end();
+  var small = reducedMotion() ? {} : { transform: "scale(.9)" };
+  el.animate([{}, Object.assign({ opacity: 0 }, small)], { duration: 150, easing: EASE, fill: "forwards" });
+  setTimeout(end, 150); // not onfinish: that waits while the page isn't being drawn
+}
+
+// Safari can't yet animate a <details> to its own height in CSS, so it's measured here.
+var CSS_OPENS = window.CSS && CSS.supports("interpolate-size", "allow-keywords");
+document.addEventListener("click", function (e) {
+  var summary = e.target.closest("summary"), d = summary && summary.parentElement;
+  if (!d || CSS_OPENS || e.defaultPrevented || !d.animate || reducedMotion()) return;
+  if (e.target.closest("a, button")) return;
+  e.preventDefault();
+  var from = d.offsetHeight, open = !d.open || d.dataset.closing !== undefined;
+  if (d.sliding) { d.sliding.cancel(); clearTimeout(d.slideTimer); }
+  d.open = open;
+  var to = d.offsetHeight;
+  if (open) delete d.dataset.closing; else { d.open = true; d.dataset.closing = ""; }
+  d.sliding = d.animate([{ height: from + "px", overflow: "hidden" }, { height: to + "px", overflow: "hidden" }],
+    { duration: T, easing: EASE });
+  d.slideTimer = setTimeout(function () {
+    if (!open) { d.open = false; delete d.dataset.closing; }
+    d.sliding = null;
+  }, T);
+});
+
 // ------------------------------------------------------------ instant navigation
 // Pages are a few KB. The four tabs are fetched in the background, and following an in-app
 // link swaps the page in place instead of reloading it. Forms (POST) still load normally.
 var TABS = ["/aangeboden", "/gezocht", "/mijn", "/plaatsen"];
+// Opening these changes something (marks read, hides the banner): never fetched ahead of time.
+var ONCE = ["/meldingen", "/help"];
 var FRESH_MS = 20000;
 var cache = new Map(); // url -> {at, promise}
 
@@ -258,7 +327,7 @@ function fetchPage(url, prefetch) {
   if (hit && Date.now() - hit.at < FRESH_MS) return hit.promise;
   var promise = fetch(url, {
     credentials: "same-origin",
-    headers: prefetch ? { "X-Prefetch": "1" } : {},
+    headers: Object.assign({ "X-App-Version": VERSION }, prefetch ? { "X-Prefetch": "1" } : {}),
   }).then(function (r) {
     if (!r.ok || r.redirected || !(r.headers.get("content-type") || "").includes("text/html")) {
       throw new Error("not swappable");
@@ -287,34 +356,71 @@ function slideTabMarker(from) {
   try {
     to.animate(
       [{ transform: "translateX(" + dx + "px) scaleX(" + (a.width / b.width) + ")" }, { transform: "none" }],
-      { duration: 280, easing: "cubic-bezier(.2,.8,.2,1)", pseudoElement: "::before" }
+      { duration: 280, easing: EASE, pseudoElement: "::before" }
     );
   } catch (err) { /* older browsers can't animate pseudo-elements: no slide, no harm */ }
 }
 
-function swap(html, url, push) {
+// How the page moves (style.css, "motion"): the tabs lie side by side; a page under another one
+// (Beheer, Leden) slides in from the right and back; pages that stand on their own replace what's
+// there; the same page again (a filter) cross-fades.
+function direction(from, to) {
+  if (from === to) return "fade";
+  var a = TABS.indexOf(from), b = TABS.indexOf(to);
+  if (a >= 0 && b >= 0) return b > a ? "next" : "prev";
+  if (to.indexOf(from + "/") === 0) return "forward";
+  if (from.indexOf(to + "/") === 0) return "back";
+  return "switch";
+}
+
+function swap(html, url, push, dir, y) {
   var doc = new DOMParser().parseFromString(html, "text/html");
   var old = currentTab();
   var from = old && old.getBoundingClientRect();
   var apply = function () {
     document.title = doc.title;
+    if (push) {
+      history.replaceState({ y: window.scrollY }, ""); // to come back to
+      history.pushState({}, "", url);
+    }
+    shownPath = location.pathname;
     document.body.replaceWith(doc.body);
-    if (push) history.pushState({}, "", url);
     var hash = url.split("#")[1];
     var target = hash && document.getElementById(hash);
-    if (target) target.scrollIntoView(); else window.scrollTo(0, 0);
+    if (target) target.scrollIntoView(); else window.scrollTo(0, y || 0);
     init(document);
     slideTabMarker(from);
     liveSoon(300); // this page may come from the cache
   };
-  // No view transition here: the swap itself takes a few ms, an animation would only add delay.
-  apply();
+  if (!dir) return apply();
+  if (!document.startViewTransition) { // older Safari: only the new page moves
+    apply();
+    var x = { next: 28, forward: 28, prev: -28, back: -28 }[dir] || 0;
+    if (!reducedMotion()) document.querySelector("main").animate(
+      [{ opacity: 0, transform: "translateX(" + x + "px)" }, { opacity: 1, transform: "none" }],
+      { duration: T, easing: EASE });
+    return;
+  }
+  document.documentElement.dataset.nav = dir;
+  var move = moving = document.startViewTransition(apply);
+  move.ready.catch(function () { /* skipped: the page is there, it just didn't move */ });
+  move.finished.catch(function () {}).then(function () {
+    if (moving === move) delete document.documentElement.dataset.nav;
+  });
 }
 
-function go(url, push) {
-  fetchPage(url.split("#")[0], false)
-    .then(function (html) { swap(html, url, push); })
-    .catch(function () { location.href = url; });
+var shownPath = location.pathname, moving = null, asked = 0;
+
+// y: how far down to start (going back); still: don't animate.
+function go(url, push, y, still) {
+  var page = url.split("#")[0], path = page.split("?")[0], mine = ++asked;
+  var dir = still ? "" : direction(shownPath, path);
+  var once = ONCE.indexOf(path) >= 0;
+  if (once) cache.delete(page);
+  fetchPage(page, false).then(function (html) {
+    if (once) { cache.clear(); bellStamp = null; pageStale = false; } // it changed what the other pages say
+    if (mine === asked) swap(html, url, push, dir, y); // else you've tapped something else since
+  }).catch(function () { if (mine === asked) location.href = url; });
 }
 
 function swappable(a) {
@@ -322,8 +428,8 @@ function swappable(a) {
   var u = new URL(a.href, location.href);
   if (u.origin !== location.origin) return false;
   if (u.pathname === location.pathname && u.search === location.search && u.hash) return false;
-  // Only pages that are safe to fetch ahead of time (not /meldingen: opening it marks read).
-  return TABS.indexOf(u.pathname) >= 0 || u.pathname === "/account" || u.pathname === "/privacy";
+  return TABS.indexOf(u.pathname) >= 0 || ONCE.indexOf(u.pathname) >= 0 ||
+    u.pathname === "/account" || u.pathname === "/privacy" || /^\/beheer(\/[a-z]+)?$/.test(u.pathname);
 }
 
 document.addEventListener("click", function (e) {
@@ -340,12 +446,13 @@ document.addEventListener("pointerdown", function (e) {
   var a = e.target.closest("a[href]");
   if (swappable(a)) {
     var u = new URL(a.href, location.href);
-    fetchPage(u.pathname + u.search, true);
+    if (ONCE.indexOf(u.pathname) < 0) fetchPage(u.pathname + u.search, true);
   }
 }, { passive: true });
 
-window.addEventListener("popstate", function () {
-  go(location.pathname + location.search + location.hash, false);
+window.addEventListener("popstate", function (e) {
+  // After a swipe from the edge the phone has already shown the page sliding.
+  go(location.pathname + location.search + location.hash, false, (e.state || {}).y, e.hasUAVisualTransition);
 });
 
 function prefetchTabs() {
@@ -374,7 +481,7 @@ function liveSoon(ms) {
 }
 
 function liveGet(url) {
-  return fetch(url, { credentials: "same-origin", redirect: "error" }).then(function (r) {
+  return fetch(url, { credentials: "same-origin", redirect: "error", headers: { "X-App-Version": VERSION } }).then(function (r) {
     if (!r.ok) throw new Error("live " + r.status);
     return r;
   });
@@ -456,7 +563,7 @@ function liveApply(list, state, html) {
   var empty = document.querySelector("[data-live-empty]");
   if (empty) empty.hidden = state.cards.length > 0;
   var count = document.querySelector("[data-live-count]");
-  if (count) count.textContent = state.cards.length + " van " + state.total;
+  if (count) count.textContent = state.shown + " van " + state.total;
   var tab = currentTab(), badge = tab && tab.querySelector("b");
   if (tab && !badge && state.total) badge = tab.appendChild(document.createElement("b"));
   if (badge) { badge.textContent = state.total; badge.hidden = !state.total; }
@@ -518,10 +625,10 @@ function toast(text, link) {
   x.className = "notif-x";
   x.textContent = "×";
   x.setAttribute("aria-label", "Sluiten");
-  x.addEventListener("click", function () { box.remove(); });
+  x.addEventListener("click", function () { leave(box); });
   box.append(a, x);
   document.body.appendChild(box);
-  setTimeout(function () { box.remove(); }, TOAST_MS);
+  setTimeout(function () { leave(box); }, TOAST_MS);
 }
 
 // Mijn and Meldingen: replace the content, but not under a finger or while a form is being

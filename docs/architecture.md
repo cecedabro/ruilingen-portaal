@@ -110,12 +110,14 @@ queue once its answer is sent; mail that goes out afterwards doesn't keep others
 - **Server-rendered.** Every page is complete HTML. Templates extend `base.html` (header, tab
   bar, flash messages, footer); `_macros.html` has the shift card used on every board: a
   `<details>` element whose two-line summary (day + time + type, then who + status) is the
-  list view, and which opens on tap to show zaal/werkplek/opmerking and the actions.
+  list view, and which opens on tap to show zaal/werkplek/opmerking and the actions. `_rows.html`
+  has the lines of Profiel and Beheer: each shows its current value and opens in place, or goes to
+  its own page (`/beheer/leden`, `/uitnodigen`, `/mail`, `/soorten`, `/zalen`).
 - **No framework.** `static/app.js` (~300 lines) only does progressive enhancement:
   - *instant navigation*: the four tabs are fetched in the background after a page loads
     (with an `X-Prefetch` header) and links swap `<body>` in place instead of reloading. A
     background fetch never uses up flash messages (`render()` checks the header), and
-    `/meldingen` is never prefetched because opening it marks notifications read;
+    `/meldingen` and `/help` are never prefetched because opening them changes something;
   - *live boards*: while Geven or Nemen is on screen it asks `/live/…` every 5 seconds which
     cards are on it ([id, stamp] pairs) and fetches only the new and changed ones. Everyone
     shares one snapshot per pod per 2 seconds (`services/live.py`), so many open phones cost
@@ -125,8 +127,18 @@ queue once its answer is sent; mail that goes out afterwards doesn't keep others
     or Meldingen is refreshed in place, unless you're filling in a form there;
   - filters apply on change; Geven/Nemen switches without a request; a dagdeel fills in typical times;
   - copy buttons, "are you sure?" dialogs, the theme button (light → dark → roze, cookie
-    `theme`), the pill editor for zalen and werkplekken on Beheer.
+    `theme`), the pill editor for zalen, werkplekken and soorten on Beheer.
   Without JavaScript everything still works with full page loads.
+- **During a deploy** two releases run side by side. `style.css` and `app.js` have the hash of the
+  static files in their address (`/assets/<hash>/…`); only the pod that has exactly those files lets
+  them be cached. `app.js` sends its version along, and a page fetched from another release is
+  refused (409), so it's opened in full (`main.py`).
+- **Motion.** One system, at the end of `style.css`: `--t-press`, `--t`, `--t-page` and `--ease` for
+  everything. What you tap shrinks or tints (never the browser's grey box), a choice fades to its
+  colour, and pages move with view transitions: `app.js` sets `<html data-nav>` to `forward`,
+  `back` (Beheer and the pages under it), `next`, `prev` (tabs), `switch` (Profiel, Help, …) or
+  `fade`. A page load after a form cross-fades. "Reduce motion" leaves
+  only the fades.
 - **Styling.** All of it is in `static/style.css`: no inline styles (the CSP blocks them) and
   no hardcoded colours in rules. Design tokens (CSS variables) sit at the top. The dark and roze
   themes redefine the tokens under `[data-theme="dark"]` / `[data-theme="roze"]`. The server
@@ -158,7 +170,7 @@ There are no passwords. Ways in:
 | How | Where | Notes |
 |---|---|---|
 | Invite link `/join/<code>` | group chat description, or extra links from Beheer | ask a unique name, then log in |
-| One-time login link `/login/<token>` | Account → "Ander apparaat koppelen", or Beheer → Inloglink | single use, 20 min (admin: 24 h), stored hashed |
+| One-time login link `/login/<token>` | Profiel → "Ander apparaat koppelen", or Beheer → Leden → Inloglink maken | single use, 20 min (admin: 24 h), stored hashed |
 | Login link by mail | `/login`, "Mail me een inloglink" | only to a confirmed address; the page answers the same for an unknown one; 5 links per person per hour, 20 requests per IP per 10 min |
 | `python -m app.cli admin-link "Name"` | server shell | bootstrap the first admin |
 
@@ -188,8 +200,7 @@ Colleagues care about order, so it's made unambiguous and enforced by the databa
 
 - **Posting rank (#1, #2, …)** on the boards is the order of `listings.created_at` among the
   shifts of the same day (and the default order within a day; "Op starttijd" is the option),
-  computed before filtering (`board.posting_ranks`), so a filter never
-  renumbers.
+  computed before filtering (`board.places`), so a filter never renumbers.
 - **Reactions** are ordered by `(created_at, id)`; the owner sees them as #1, #2, … but may
   pick any of them.
 - **One reaction per person per listing** is a partial unique index (`uq_reaction_pending`,

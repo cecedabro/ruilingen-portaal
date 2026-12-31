@@ -36,7 +36,7 @@ from app.models import (
     User,
     utcnow,
 )
-from app.services import appdata
+from app.services import appdata, shift_types
 from app.services.errors import UserError
 from app.services.transaction import notify
 from app.shifts import (
@@ -44,7 +44,6 @@ from app.shifts import (
     MAX_OVERNIGHT_HOURS,
     ShiftInfo,
     fmt_date,
-    is_shift_type,
     is_time,
     shift_minutes,
 )
@@ -137,7 +136,7 @@ def _parse_day(value: str, label: str) -> date | None:
         raise UserError(f"{label}: kies een geldige datum.") from None
 
 
-def _wish(mode: str, want_from: str, want_to: str, want_types: list[str]) -> dict:
+def _wish(db: Session, mode: str, want_from: str, want_to: str, want_types: list[str]) -> dict:
     """The swap settings of an offer: mode, and optionally what the poster wants back.
     Without a swap there is no wish, whatever the form contained."""
     if mode not in (Mode.TRADE, Mode.BOTH):
@@ -145,7 +144,7 @@ def _wish(mode: str, want_from: str, want_to: str, want_types: list[str]) -> dic
     start, end = _parse_day(want_from, "Van"), _parse_day(want_to, "Tot")
     if start and end and end < start:
         raise UserError("De einddatum van je wens ligt voor de begindatum.")
-    types = [t for t in dict.fromkeys(want_types) if is_shift_type(t)]
+    types = shift_types.load(db).chosen(want_types)
     return {
         "mode": Mode(mode),
         "want_from": start,
@@ -176,10 +175,10 @@ def create_offer(
 ) -> Listing:
     """Aangeboden: `user` gives away (or swaps) one concrete shift."""
     _check_date(day, today)
-    if not is_shift_type(code):
+    if code not in shift_types.load(db).all:
         raise UserError("Kies een soort dienst.")
     details = shift_details(db, start=start, end=end, hall=hall, workplace=workplace)
-    wish = _wish(mode, want_from, want_to, want_types or [])
+    wish = _wish(db, mode, want_from, want_to, want_types or [])
     _check_capacity(db, user, today)
     listing = Listing(
         kind=Kind.OFFER,
@@ -207,7 +206,7 @@ def create_wanted(
 ) -> Listing:
     """Gezocht: `user` looks for a shift on `day`, of any of the given types."""
     _check_date(day, today)
-    codes = [c for c in dict.fromkeys(codes) if is_shift_type(c)]
+    codes = shift_types.load(db).chosen(codes)
     if not codes:
         raise UserError("Kies minstens één soort dienst.")
     _check_capacity(db, user, today)
@@ -275,7 +274,9 @@ def _return_shift(
             "offer_hall": own.hall,
             "offer_workplace": own.workplace,
         }
-    if not (offer_type and is_shift_type(offer_type)):
+    # What the poster asked for is fine too, also when it's no longer on the list.
+    asked = [*listing.wanted_type_list, *listing.want_type_list]
+    if offer_type not in (*shift_types.load(db).all, *asked):
         raise UserError("Kies de soort dienst die je teruggeeft.")
     if listing.kind == Kind.WANTED:
         day = listing.date

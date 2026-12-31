@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "_rows.html" import beheer_head, copy_link, line, member_count %}
+{% block title %}Leden · {{ settings.app_name }}{% endblock %}
+{% block content %}
+{{ beheer_head("Leden") }}
+
+<form class="search" role="search" method="get" action="/beheer/leden">
+  <input type="search" name="q" value="{{ q }}" maxlength="60" placeholder="Zoek op naam" aria-label="Zoek een lid" autocomplete="off">
+  <button class="btn" type="submit">Zoeken</button>
+</form>
+
+<section class="group" id="leden">
+  <h3>{% if q %}{{ users | length }} gevonden · <a href="/beheer/leden">Alle leden tonen</a>{% else %}{{ member_count(member_total, admin_total) }}{% endif %}</h3>
+  {% if users %}
+  <div class="rows">
+    {% for u, has_email in users %}
+    {% set title %}{{ u.name }}{% if u.id == user.id %} <span class="meta">jij</span>{% endif %}{% endset %}
+    {% set email %}{% if has_email %}<span class="verified"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>e-mail geverifieerd</span>{% else %}geen e-mail{% endif %}{% endset %}
+    {% set fresh = login_link and login_link[0] == u.id %}
+    {% call line(title, email, id="lid-" ~ u.id, open=fresh, tag="beheerder" if u.is_admin else "") %}
+      {% if fresh %}
+      <b>Inloglink voor {{ u.first_name }}</b>
+      {{ copy_link("userlink", login_link[1], "Inloglink voor " ~ u.name) }}
+      <p class="meta">Voor een nieuwe of kwijtgeraakte telefoon. Eén keer bruikbaar, 24 uur geldig. Stuur hem alleen naar {{ u.first_name }} zelf en open hem niet zelf: dan is hij opgebruikt.</p>
+      {% endif %}
+      <div class="actions">
+        <form class="inline" method="post" action="/beheer/users/{{ u.id }}/link"><button class="btn soft" type="submit">Inloglink maken</button></form>
+        <form class="inline" method="post" action="/beheer/users/{{ u.id }}/admin"{% if u.id == user.id and u.is_admin %} data-confirm="Jezelf geen beheerder meer maken?"{% endif %}><button class="btn" type="submit">{{ "Geen beheerder meer" if u.is_admin else "Beheerder maken" }}</button></form>
+        {% if u.id != user.id %}<form class="inline" method="post" action="/beheer/users/{{ u.id }}/delete" data-confirm="{{ u.name }} verwijderen? Account, diensten en reacties zijn dan weg."><button class="linkish danger" type="submit">Verwijderen</button></form>{% endif %}
+      </div>
+    {% endcall %}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">Niemand gevonden met "{{ q }}".</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -21,9 +21,6 @@ from app.shifts import (
     DAYPARTS,
     DAYS,
     MONTHS,
-    PARTS,
-    SHIFT_TYPES,
-    explain,
     fmt_date,
     fmt_date_long,
     fmt_stamp,
@@ -35,13 +32,18 @@ templates.env.filters["mask_email"] = logins.mask_email
 
 
 def static_version() -> str:
-    """Hash of all static files. Asset URLs carry it (?v=...), so they can be cached forever
-    and a deploy still reaches every browser immediately."""
+    """Hash of all static files. Asset URLs carry it (/assets/<hash>/style.css, or ?v=<hash>), so
+    they can be cached forever and a deploy still reaches every browser immediately."""
     digest = hashlib.sha256()
     for path in sorted((APP_DIR / "static").rglob("*")):
         if path.is_file():
             digest.update(path.read_bytes())
     return digest.hexdigest()[:10]
+
+
+def running_version() -> str:
+    """The version this pod serves (in development: of the files as they are now)."""
+    return static_version() if get_settings().dev_mode else templates.env.globals["static_v"]
 
 
 def _stamp(dt: datetime) -> str:
@@ -55,10 +57,7 @@ def _today_iso() -> str:
 
 
 templates.env.globals.update(
-    PARTS=PARTS,
-    SHIFT_TYPES=SHIFT_TYPES,
     DAYPARTS=DAYPARTS,
-    explain=explain,
     fmt_date=fmt_date,
     fmt_date_long=fmt_date_long,
     stamp=_stamp,
@@ -105,17 +104,22 @@ def _file_prefix(variant: str) -> str:
     return "" if variant == DEFAULT_ICON else f"{variant}-"
 
 
+def static_url(file: str) -> str:
+    """URL of a static file, with the version so it can be cached."""
+    return f"/static/{file}?v={templates.env.globals['static_v']}"
+
+
 def pwa_icon(settings, name: str, icon: str = DEFAULT_ICON) -> str:
     """URL of a home-screen icon (icon-192, icon-512, icon-maskable-512, apple-touch-icon) in
     the chosen colour; the test copy always has its own amber set."""
     prefix = _file_prefix(_variant(settings, icon))
-    return f"/static/icons/{prefix}{name}.png?v={templates.env.globals['static_v']}"
+    return static_url(f"icons/{prefix}{name}.png")
 
 
 def icon_svg(variant: str) -> str:
     """URL of the SVG of one colour (the picture next to its radio button in Profiel)."""
     file = "icon.svg" if variant == DEFAULT_ICON else f"icon-{variant}.svg"
-    return f"/static/{file}?v={templates.env.globals['static_v']}"
+    return static_url(file)
 
 
 def favicon(settings, icon: str = DEFAULT_ICON) -> str:
@@ -135,6 +139,7 @@ templates.env.globals.update(
     pwa_icon=pwa_icon,
     favicon=favicon,
     icon_svg=icon_svg,
+    static_url=static_url,
     manifest_url=manifest_url,
     ICON_CHOICES=ICON_CHOICES,
     THEME_COLORS=THEME_COLORS,

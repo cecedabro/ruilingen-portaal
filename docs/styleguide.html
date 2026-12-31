@@ -86,7 +86,6 @@
   <div class="prose">
     <h2>Kop (h2)</h2>
     <p>Gewone tekst met een <a href="#">link</a>, <code>code</code> en een tijd in <span class="mono">18:00 – 23:30</span>.</p>
-    <p class="lead">Lead: een uitleg bovenaan een kaart.</p>
     <p class="meta">Meta: kleine grijze bijtekst.</p>
     <p><span class="hint">buiten je wens</span></p>
   </div>
@@ -111,6 +110,7 @@
   <div class="sg-row">
     <span class="label">HG</span>
     <span class="swap-label">ruil</span>
+    <span class="label">alle diensten</span><span class="without">behalve R en Inwerk</span>
     <span class="rank">#1</span>
     <span class="pill ok">beheerder</span>
   </div>
@@ -145,7 +145,6 @@
   <!-- ============================================================ shift cards -->
   <h2 class="sg-title">Diensten</h2>
   <div class="list">
-
     <details class="shift">
       <summary>
         <div class="line1">
@@ -274,6 +273,17 @@ Hoi planning, Sanne en Daan ruilen…</pre>
     <div class="field"><label>Datum <span class="req" aria-hidden="true">*</span></label><input type="date" value="2026-10-15"></div>
     <fieldset class="field">
       <legend>Soort <span class="req" aria-hidden="true">*</span></legend>
+      <div class="types">
+        <label class="alltypes"><span class="allname">Alle diensten <span class="without">behalve R en Inwerk</span></span><input type="checkbox" data-all-types></label>
+        <div class="ordinary"><div class="typepick">
+          <label><input type="checkbox" checked><span>H</span></label>
+          <label><input type="checkbox"><span>HG</span></label>
+        </div></div>
+        <div class="typepick">
+          <label><input type="checkbox"><span>R</span></label>
+          <label><input type="checkbox"><span>Inwerk</span></label>
+        </div>
+      </div>
       <div class="typepick">
         <label><input type="radio" name="code" value="H"><span>H</span></label>
         <label><input type="radio" name="code" value="HG" checked><span>HG</span></label>
@@ -292,6 +302,10 @@ Hoi planning, Sanne en Daan ruilen…</pre>
     <label class="check"><input type="radio" name="theme" checked><span>Licht</span></label>
     <fieldset class="field">
       <legend>App-icoon</legend>
+      <div class="iconpick">
+        <label><input type="radio" name="theme"><span class="themepic" data-pic="light"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2"/></svg></span><span>Licht</span></label>
+        <label><input type="radio" name="theme" checked><span class="themepic" data-pic="roze"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg></span><span>Roze</span></label>
+      </div>
       <div class="iconpick">
         <label><input type="radio" name="icon" value="teal" checked><img src="../app/static/icon.svg" width="56" height="56" alt=""><span>Teal</span></label>
         <label><input type="radio" name="icon" value="rood"><img src="../app/static/icon-rood.svg" width="56" height="56" alt=""><span>Rood</span></label>
@@ -338,52 +352,54 @@ Hoi planning, Sanne en Daan ruilen…</pre>
     </details>
   </form>
 
-  <!-- ============================================================ beheer -->
-  <h2 class="sg-title">Beheer</h2>
-  <section class="form">
-    <div class="sechead"><h2>Uitnodigingslinks</h2><button class="linkish" type="button">Oude links wissen (2)</button></div>
-    <div class="table-wrap">
-      <table class="table">
-        <thead><tr><th>Link</th><th>Gebruikt</th><th>Geldig tot</th></tr></thead>
-        <tbody>
-          <tr><td><b>Groepsapp</b> <span class="pill ok">beheerder</span><br><span class="meta">actief</span></td><td class="mono">14</td><td class="meta">–</td></tr>
-          <tr class="dim"><td><b>Nieuwe collega</b><br><span class="meta">verlopen</span></td><td class="mono">1/1</td><td class="meta">1 okt</td></tr>
-        </tbody>
-      </table>
+  <!-- ============================================================ profiel and beheer -->
+  <h2 class="sg-title">Profiel en Beheer</h2>
+  <a class="back" href="#"><span class="chev" aria-hidden="true"></span>Beheer</a>
+  <div class="pagehead"><h2>Leden</h2></div>
+  <form class="search"><input type="search" placeholder="Zoek op naam" aria-label="Zoek een lid"><button class="btn" type="button">Zoeken</button></form>
+  <section class="group">
+    <h3>Een groep met regels</h3>
+    <div class="rows">
+      <a class="row" href="#"><span class="what"><b>Regel naar een eigen pagina</b><span class="meta">62 leden, 2 beheerders</span></span><span class="chev" aria-hidden="true"></span></a>
+      <form class="row"><span class="what"><b>Regel met een knop</b><span class="meta">staat aan</span></span><button class="btn" type="button">Uitzetten</button></form>
+      <details open><summary><span class="what"><b>Sanne de Vries <span class="meta">jij</span></b><span class="pill ok">beheerder</span><span class="meta"><span class="verified"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>e-mail geverifieerd</span></span></span><span class="chev" aria-hidden="true"></span></summary>
+        <div class="inside"><div class="actions"><button class="btn soft" type="button">Inloglink maken</button><button class="linkish danger" type="button">Verwijderen</button></div></div></details>
+      <details open><summary><span class="what"><b>Een keuze</b><span class="meta">Na een week</span></span><span class="chev" aria-hidden="true"></span></summary>
+        <div class="inside"><div class="choices">
+          <label class="check"><input type="radio" name="keep"><span>Na een dag</span></label>
+          <label class="check"><input type="radio" name="keep" checked><span>Na een week</span></label></div></div></details>
+      <details class="danger"><summary><span class="what"><b>Account verwijderen</b><span class="meta">typ eerst een woord ter controle</span></span><span class="chev" aria-hidden="true"></span></summary><div class="inside"></div></details>
+      <div class="linkrow"><span class="what"><b>Nieuwe lichting</b><span class="meta">4 van 10 gebruikt</span></span><div class="actions"><button class="linkish" type="button">Intrekken</button></div></div>
+      <div class="linkrow dim"><span class="what"><b>Invalkrachten</b><span class="meta">verlopen · 6 gebruikt</span></span></div>
+      <div class="savebar"><button class="btn primary" type="button">Opslaan</button></div>
     </div>
-    <h2 class="tight">Leden (2)</h2>
-    <ul class="members">
-      <li><div class="mhead"><b>Sanne de Vries</b><span class="pill ok">beheerder</span><span class="meta">jij</span><span class="meta">e-mail ingesteld</span></div>
-        <div class="actions"><button class="linkish" type="button">Geen beheerder</button><button class="linkish" type="button">Inloglink</button></div></li>
-      <li><div class="mhead"><b>Daan Bakker</b></div>
-        <div class="actions"><button class="linkish" type="button">Maak beheerder</button><button class="linkish danger" type="button">Verwijder</button></div></li>
-    </ul>
+    <ol class="steps"><li>Eerste stap van een uitleg.</li><li>Tweede stap.</li></ol>
+    <dl class="terms"><dt>Woord</dt><dd>Wat het betekent.</dd></dl>
+    <p class="meta">Uitleg onder een groep.</p>
   </section>
+  <p class="meta spaced">Uitleg los tussen twee groepen.</p>
 
-  <form class="form">
-    <h2>Zalen en werkplekken</h2>
-    <p class="lead">Eerst een <b>zaal</b>, dan een <b>werkplek</b> in die zaal.</p>
-    <ul class="howto"><li>Typ en druk Enter om toe te voegen.</li><li>× haalt een werkplek weg.</li></ul>
-    <h3 class="step">Zalen</h3>
-    <fieldset class="zaal">
-      <div class="zaal-head">
-        <label class="zaal-lbl">Zaal <input class="zaal-name" value="Grote Zaal"></label>
-        <button class="linkish danger" type="button">Zaal weghalen</button>
-      </div>
-      <p class="zaal-lbl">Werkplekken in deze zaal</p>
-      <div class="chips">
-        <span class="chip"><input value="Garderobe" size="10"><button type="button" class="chip-x" aria-label="Garderobe verwijderen">×</button></span>
-        <span class="chip"><input value="Bar" size="4"><button type="button" class="chip-x" aria-label="Bar verwijderen">×</button></span>
-        <input class="chip-new" placeholder="+ Werkplek">
-      </div>
-    </fieldset>
-    <h3 class="step">Werkplekken voor alle zalen</h3>
-    <fieldset class="zaal everywhere">
-      <p class="zaal-lbl">Staan bij elke zaal in het formulier</p>
-      <div class="chips"><span class="chip"><input value="Overig" size="6"><button type="button" class="chip-x" aria-label="Overig verwijderen">×</button></span></div>
-    </fieldset>
-    <h3 class="step">Standaardtijden per dagdeel</h3>
-    <div class="timerow"><span>Avond</span><input type="time" value="17:00"><span aria-hidden="true">–</span><input type="time" value="23:00"></div>
+  <section class="group">
+    <h3>Zalen</h3>
+    <div class="rows">
+      <details open><summary><span class="what"><b>Grote Zaal</b><span class="meta">Garderobe, Bar</span></span><span class="chev" aria-hidden="true"></span></summary>
+        <div class="inside">
+          <div class="field"><label>Naam van de zaal<input class="zaal-name" value="Grote Zaal"></label></div>
+          <div class="chips">
+            <span class="chip"><input value="Garderobe" size="10"><button type="button" class="chip-x" aria-label="Garderobe weghalen">×</button></span>
+            <span class="chip"><input value="Bar" size="4"><button type="button" class="chip-x" aria-label="Bar weghalen">×</button></span>
+            <input class="chip-new" placeholder="+ Werkplek">
+          </div>
+        </div></details>
+      <div class="inside"><div class="timerow"><span>avond</span><input type="time" value="17:00"><span aria-hidden="true">–</span><input type="time" value="23:00"></div></div>
+    </div>
+  </section>
+  <div class="savebar sticky"><button class="btn primary" type="button">Opslaan</button><span class="meta">Niet opgeslagen</span></div>
+
+  <form class="form mails">
+    <div class="seg"><label><input type="radio" name="show" value="one" checked><span>Eén dienst</span></label><label><input type="radio" name="show" value="two"><span>Twee diensten</span></label></div>
+    <div class="stack mail-one"><h3>Eén dienst</h3><div class="field"><label>Onderwerp<input value="Ruil op {datum}"></label></div></div>
+    <div class="stack mail-two"><h3>Twee diensten</h3><div class="field"><label>Onderwerp<input value="Ruil tussen {gever} en {nemer}"></label></div></div>
     <details class="placeholders" open>
       <summary>Invulvelden</summary>
       <dl><div><dt><code>{gever}</code></dt><dd>wie de dienst weggeeft</dd></div><div><dt><code>{datum}</code></dt><dd>datum van de dienst</dd></div></dl>

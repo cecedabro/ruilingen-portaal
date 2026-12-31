@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_rows.html" import beheer_head, copy_link, line %}
+{% block title %}Uitnodigen · {{ settings.app_name }}{% endblock %}
+{% block content %}
+{{ beheer_head("Uitnodigen") }}
+
+{% if new_link %}
+<div class="form" id="nieuw">
+  <h2>Nieuwe link: {{ new_link[0].label }}</h2>
+  {{ copy_link("newlink", new_link[1], "Nieuwe link") }}
+  <p class="meta">{% if new_link[0].role == "admin" %}Wie deze link opent wordt <b>beheerder</b>. Eén keer bruikbaar, 24 uur geldig: stuur hem alleen naar die persoon.{% else %}{{ "Onbeperkt" if new_link[0].max_uses is none else new_link[0].max_uses ~ "×" }} te gebruiken, {{ "geen einddatum" if not new_link[0].expires_at else "geldig tot " ~ stamp(new_link[0].expires_at) }}.{% endif %}</p>
+</div>
+{% endif %}
+
+<section class="group">
+  <h3>Groepslink</h3>
+  <div class="rows"><div class="inside">
+    {{ copy_link("mainlink", main_url, "Groepslink") }}
+    <p class="meta">Voor de beschrijving van de groepsapp. Altijd geldig, {{ main.uses }} {{ "persoon" if main.uses == 1 else "mensen" }} via deze link.</p>
+    <form method="post" action="/beheer/links/main" data-confirm="Nieuwe groepslink maken? De huidige stopt meteen met werken.">
+      <button class="linkish" type="submit">Nieuwe groepslink (bij misbruik)</button>
+    </form>
+  </div></div>
+</section>
+
+<section class="group">
+  <h3>Extra uitnodiging</h3>
+  <div class="rows">
+    {% call line("Link maken", "voor een lid of een beheerder", id="link-maken") %}
+    <form class="stack" method="post" action="/beheer/links">
+      <div class="seg" role="radiogroup" aria-label="Voor wie">
+        <label><input type="radio" name="role" value="member" checked><span>Lid</span></label>
+        <label><input type="radio" name="role" value="admin"><span>Beheerder</span></label>
+      </div>
+      <div class="field"><label for="ll">Naam van de link <span class="opt">voor jezelf, bv. "nieuwe lichting"</span></label>
+        <input id="ll" name="label" maxlength="60"></div>
+      <div class="grid2 only-member">
+        <div class="field"><label for="lu">Hoe vaak <span class="opt">leeg = onbeperkt</span></label>
+          <input id="lu" name="max_uses" type="number" min="1" max="500" inputmode="numeric"></div>
+        <div class="field"><label for="ld">Dagen geldig <span class="opt">leeg = altijd</span></label>
+          <input id="ld" name="valid_days" type="number" min="1" max="366" inputmode="numeric"></div>
+      </div>
+      <p class="meta only-admin">Een beheerderslink werkt één keer en 24 uur.</p>
+      <div><button class="btn primary" type="submit">Link maken</button></div>
+    </form>
+    {% endcall %}
+  </div>
+</section>
+
+{% if links %}
+<section class="group" id="uitnodigingen">
+  <h3>Uitnodigingen</h3>
+  <div class="rows">
+    {% for l, url in links %}
+    {% set used = l.uses ~ (" van " ~ l.max_uses if l.max_uses else "") ~ " gebruikt" %}
+    <div class="linkrow{{ ' dim' if l.status != 'actief' }}">
+      <span class="what"><b>{{ l.label }}</b>{% if l.role == "admin" %}<span class="pill ok">beheerder</span>{% endif %}
+        <span class="meta">{% if l.status != "actief" %}{{ l.status }} · {{ used }}{% else %}{{ used }}{% if l.expires_at %} · tot {{ stamp(l.expires_at) }}{% endif %}{% endif %}</span></span>
+      {% if l.status == "actief" %}
+      <div class="actions">
+        <input id="lk{{ l.id }}" value="{{ url }}" readonly hidden>
+        <button class="linkish" type="button" data-copy="lk{{ l.id }}" hidden>Kopiëren</button>
+        <form class="inline" method="post" action="/beheer/links/{{ l.id }}/revoke"><button class="linkish" type="submit">Intrekken</button></form>
+      </div>
+      {% endif %}
+    </div>
+    {% endfor %}
+    {% if old_links %}
+    <form class="savebar" method="post" action="/beheer/links/opruimen" data-confirm="{{ old_links }} oude {{ 'link' if old_links == 1 else 'links' }} wissen? Links die nog werken blijven staan.">
+      <button class="linkish" type="submit">Oude links wissen ({{ old_links }})</button>
+    </form>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}
